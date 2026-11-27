@@ -160,6 +160,12 @@
           <span id="a-drop-sub">Até 50 MB. Dica: exporte em 720p para ficar leve.</span>
         </label>
       </div>
+      <div class="field">
+        <label for="a-yt">Ou cole o link do YouTube</label>
+        <input class="input" id="a-yt" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://youtu.be/...">
+        <span class="field__hint">O vídeo continua no YouTube e toca aqui dentro, só com os controles da PATOX. Use vídeos “Não listados”.</span>
+      </div>
+      <label class="check"><input type="checkbox" id="a-avanca"> Permitir avançar 10 segundos (bom para aulas longas)</label>
       <label class="check"><input type="checkbox" id="a-pub" checked> Aula visível para os streamers</label>
       <div class="upload" id="a-upload" hidden>
         <div class="upload__bar"><span id="a-upbar"></span></div>
@@ -184,6 +190,7 @@
         <label for="m-desc">Descrição (opcional)</label>
         <textarea class="textarea" id="m-desc" rows="2"></textarea>
       </div>
+      <label class="check"><input type="checkbox" id="m-seq" checked> Aulas em sequência (precisa concluir uma para liberar a próxima)</label>
       <label class="check"><input type="checkbox" id="m-pub" checked> Módulo visível para os streamers</label>
       <div class="modal__acoes">
         <button class="btn btn--ghost btn--sm" type="button" id="m-cancelar">Cancelar</button>

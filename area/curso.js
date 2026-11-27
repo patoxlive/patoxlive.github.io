@@ -1,4 +1,4 @@
-/* PATOX LIVE — Área do Streamer: aulas e player sem avanço */
+/* PATOX LIVE — Área do Streamer: aulas e player sem avanço (arquivo próprio ou YouTube) */
 (async function () {
   const { sb, ICONES, esc, tempo, duracaoTexto, toast, exigirLogin, montarMenu } = window.PATOX;
   const app = document.getElementById("app");
@@ -14,8 +14,8 @@
 
   async function carregar() {
     const [m, a, p] = await Promise.all([
-      sb.from("modulos").select("id, titulo, descricao, ordem, publicado").order("ordem").order("id"),
-      sb.from("aulas").select("id, modulo_id, titulo, descricao, video_path, duracao_seg, ordem, publicado").order("ordem").order("id"),
+      sb.from("modulos").select("id, titulo, descricao, ordem, publicado, sequencial").order("ordem").order("id"),
+      sb.from("aulas").select("id, modulo_id, titulo, descricao, video_path, youtube_id, permite_avancar, duracao_seg, ordem, publicado").order("ordem").order("id"),
       sb.from("progresso").select("aula_id, assistido_ate, concluida_em").eq("user_id", perfil.id),
     ]);
     if (m.error || a.error || p.error) throw m.error || a.error || p.error;
@@ -28,10 +28,13 @@
   }
 
   const feita = (aula) => !!progresso.get(aula.id)?.concluida_em;
+  // Cada módulo é independente. Módulo "em sequência": precisa concluir as aulas anteriores dele.
   function liberada(aula) {
     if (isAdmin) return true;
-    const i = aulas.indexOf(aula);
-    return aulas.slice(0, i).every(feita);
+    const m = moduloDe(aula);
+    if (m && m.sequencial === false) return true;
+    const doModulo = aulas.filter((x) => x.modulo_id === aula.modulo_id);
+    return doModulo.slice(0, doModulo.indexOf(aula)).every(feita);
   }
   const proxima = (aula) => aulas[aulas.indexOf(aula) + 1] || null;
   const anterior = (aula) => aulas[aulas.indexOf(aula) - 1] || null;
@@ -100,6 +103,7 @@
       <section aria-label="Aula">
         <div class="player" id="player" tabindex="0">
           <video id="video" playsinline preload="metadata" controlslist="nodownload noplaybackrate noremoteplayback" disablepictureinpicture></video>
+          <div class="player__yt" id="yt" hidden><div id="yt-alvo"></div></div>
           <div class="player__click" data-click></div>
           <button class="player__big" type="button" data-big aria-label="Reproduzir">${ICONES.play}</button>
           <div class="player__loading" data-loading hidden><span class="spinner"></span></div>
@@ -113,6 +117,7 @@
             <div class="player__controls">
               <button class="pbtn" type="button" data-play aria-label="Reproduzir">${ICONES.play}</button>
               <button class="pbtn pbtn--back" type="button" data-back aria-label="Voltar 10 segundos">${ICONES.back10}<span>Voltar 10s</span></button>
+              <button class="pbtn pbtn--back" type="button" data-fwd aria-label="Avançar 10 segundos" hidden>${ICONES.fwd10}<span>Avançar 10s</span></button>
               <span class="player__time" data-time>0:00 / 0:00</span>
               <span class="player__grow"></span>
               <span class="player__lock" data-lockinfo>${ICONES.lock}<span>Sem avançar</span></span>
@@ -139,9 +144,98 @@
 
   mostrarLiga();
   const $ = (s) => app.querySelector(s);
-  const player = $("#player"), video = $("#video");
+  const player = $("#player"), htmlVideo = $("#video"), ytBox = $("#yt");
+
+  // ---------- Vídeo do YouTube com a mesma "cara" de um <video> ----------
+  let apiYT = null;
+  function carregarApiYT() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (!apiYT) {
+      apiYT = new Promise((ok, falha) => {
+        const antes = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => { if (antes) antes(); ok(); };
+        const sc = document.createElement("script");
+        sc.src = "https://www.youtube.com/iframe_api";
+        sc.onerror = () => { apiYT = null; falha(new Error("Não foi possível carregar o player do YouTube.")); };
+        document.head.appendChild(sc);
+      });
+    }
+    return apiYT;
+  }
+  class MidiaYT extends EventTarget {
+    constructor() { super(); this.p = null; this.id = null; this._paused = true; this._ended = false; this._dur = 0; this._t = 0; this._muted = false; this._vol = 1; this._tick = null; }
+    _emit(t, detail) { this.dispatchEvent(new CustomEvent(t, { detail })); }
+    get src() { return this.id || ""; }
+    getAttribute(n) { return n === "src" ? this.id : null; }
+    removeAttribute() { this.id = null; this._paused = true; this._ended = false; this._dur = 0; this._t = 0; this._pararTick(); try { this.p && this.p.stopVideo(); } catch (_) {} }
+    load() {}
+    get paused() { return this._paused; }
+    get ended() { return this._ended; }
+    get duration() { return this._dur; }
+    get currentTime() { try { const t = this.p ? this.p.getCurrentTime() : null; return typeof t === "number" ? t : this._t; } catch (_) { return this._t; } }
+    set currentTime(t) { this._t = t; this._ended = false; try { this.p && this.p.seekTo(t, true); } catch (_) {} this._emit("seeking"); this._emit("timeupdate"); }
+    get muted() { return this._muted; }
+    set muted(v) { this._muted = !!v; try { v ? this.p.mute() : this.p.unMute(); } catch (_) {} this._emit("volumechange"); }
+    get volume() { return this._vol; }
+    set volume(v) { this._vol = v; try { this.p.setVolume(Math.round(v * 100)); } catch (_) {} this._emit("volumechange"); }
+    get playbackRate() { try { return this.p.getPlaybackRate(); } catch (_) { return 1; } }
+    set playbackRate(r) { try { this.p.setPlaybackRate(r); } catch (_) {} }
+    play() { try { this.p.playVideo(); } catch (_) {} return Promise.resolve(); }
+    pause() { try { this.p.pauseVideo(); } catch (_) {} }
+    _verDuracao() {
+      if (this._dur) return;
+      let d = 0; try { d = this.p.getDuration(); } catch (_) {}
+      if (d > 0) { this._dur = d; this._emit("loadedmetadata"); }
+    }
+    _iniciarTick() { this._pararTick(); this._tick = setInterval(() => { this._verDuracao(); this._emit("timeupdate"); }, 250); }
+    _pararTick() { clearInterval(this._tick); this._tick = null; }
+    _estado(e) {
+      const S = window.YT.PlayerState;
+      this._verDuracao();
+      if (e.data === S.PLAYING) { const era = this._paused; this._paused = false; this._ended = false; this._iniciarTick(); if (era) this._emit("play"); this._emit("playing"); }
+      else if (e.data === S.PAUSED) { this._paused = true; this._pararTick(); this._emit("timeupdate"); this._emit("pause"); }
+      else if (e.data === S.ENDED) { this._paused = true; this._ended = true; this._pararTick(); this._emit("timeupdate"); this._emit("pause"); this._emit("ended"); }
+      else if (e.data === S.BUFFERING) this._emit("waiting");
+      else if (e.data === S.CUED) this._emit("canplay");
+    }
+    async carregar(id, inicio) {
+      await carregarApiYT();
+      this.id = id; this._paused = true; this._ended = false; this._dur = 0; this._t = inicio || 0;
+      const inicioSeg = Math.max(0, Math.floor(inicio || 0));
+      if (this.p) { this.p.cueVideoById({ videoId: id, startSeconds: inicioSeg }); return; }
+      await new Promise((ok) => {
+        this.p = new window.YT.Player("yt-alvo", {
+          host: "https://www.youtube-nocookie.com",
+          videoId: id,
+          playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, start: inicioSeg, origin: location.origin },
+          events: {
+            onReady: () => { try { this.p.setVolume(Math.round(this._vol * 100)); if (this._muted) this.p.mute(); } catch (_) {} this._verDuracao(); this._emit("canplay"); ok(); },
+            onStateChange: (e) => this._estado(e),
+            onError: (e) => this._emit("error", e.data),
+            onPlaybackRateChange: () => this._emit("ratechange"),
+          },
+        });
+      });
+    }
+  }
+  const yt = new MidiaYT();
+  let video = htmlVideo; // mídia atual: o <video> ou o YouTube
+  // registra o evento nas duas mídias, mas só reage à que está em uso
+  function on(evt, fn) {
+    htmlVideo.addEventListener(evt, (e) => { if (video === htmlVideo) fn(e); });
+    yt.addEventListener(evt, (e) => { if (video === yt) fn(e); });
+  }
+  function usarMidia(nova) {
+    if (video !== nova) { try { video.pause(); } catch (_) {} }
+    htmlVideo.pause(); htmlVideo.removeAttribute("src"); htmlVideo.load();
+    yt.removeAttribute("src");
+    player.classList.remove("yt-toque");
+    video = nova;
+    htmlVideo.hidden = nova !== htmlVideo;
+    ytBox.hidden = nova !== yt;
+  }
   const ui = {
-    big: $("[data-big]"), play: $("[data-play]"), back: $("[data-back]"), time: $("[data-time]"),
+    big: $("[data-big]"), play: $("[data-play]"), back: $("[data-back]"), fwd: $("[data-fwd]"), time: $("[data-time]"),
     track: $("[data-track]"), fill: $("[data-fill]"), watched: $("[data-watched]"), knob: $("[data-knob]"),
     mute: $("[data-mute]"), vol: $("[data-vol]"), full: $("[data-full]"), click: $("[data-click]"),
     loading: $("[data-loading]"), ptoast: $("[data-ptoast]"), lockinfo: $("[data-lockinfo]"),
@@ -254,9 +348,8 @@
     atualAula = aula;
     history.replaceState(null, "", "#aula-" + aula.id);
     fecharConcluida();
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
+    removerSemVideo();
+    usarMidia(aula.youtube_id ? yt : htmlVideo);
     urlRenovada = false;
 
     const prog = progresso.get(aula.id);
@@ -264,8 +357,9 @@
     maxVisto = Number(prog?.assistido_ate || 0);
     ultimoSalvo = maxVisto;
     player.classList.toggle("is-free", livre);
-    ui.lockinfo.hidden = livre;
-    ui.track.title = livre ? "Clique para ir a qualquer parte" : "Avançar não é permitido. Use “Voltar 10s” para rever.";
+    ui.lockinfo.hidden = livre || !!aula.permite_avancar;
+    ui.fwd.hidden = !(livre || aula.permite_avancar);
+    ui.track.title = livre ? "Clique para ir a qualquer parte" : aula.permite_avancar ? "Use “Voltar 10s” e “Avançar 10s”." : "Avançar não é permitido. Use “Voltar 10s” para rever.";
 
     renderInfo();
     renderTrilha();
@@ -273,11 +367,10 @@
 
     if (rolar && window.innerWidth < 980) player.scrollIntoView({ behavior: "smooth", block: "start" });
 
-    if (!aula.video_path) {
+    if (!aula.video_path && !aula.youtube_id) {
       mostrarSemVideo();
       return;
     }
-    removerSemVideo();
 
     if (!isAdmin && !prog) {
       const { data } = await sb.from("progresso")
@@ -285,7 +378,22 @@
         .select("aula_id, assistido_ate, concluida_em");
       if (data && data[0]) progresso.set(aula.id, data[0]);
     }
-    await carregarVideo(maxVisto);
+    if (aula.youtube_id) await carregarYT(maxVisto);
+    else await carregarVideo(maxVisto);
+  }
+
+  async function carregarYT(posicao) {
+    ui.loading.hidden = false;
+    const retomar = posicao > 3 && !livre && (!atualAula.duracao_seg || posicao < atualAula.duracao_seg - 3);
+    try {
+      await yt.carregar(atualAula.youtube_id, retomar ? posicao : 0);
+      if (retomar) toastPlayer("Continuando de onde você parou");
+    } catch (e) {
+      toastPlayer("Não foi possível carregar o vídeo. Atualize a página.");
+    }
+    ui.loading.hidden = true;
+    atualizarBarra();
+    atualizarBotoes();
   }
 
   async function carregarVideo(posicao) {
@@ -296,13 +404,13 @@
       toastPlayer("Não foi possível carregar o vídeo. Atualize a página.");
       return;
     }
-    video.src = data.signedUrl;
-    video.addEventListener("loadedmetadata", function inicio() {
-      video.removeEventListener("loadedmetadata", inicio);
+    htmlVideo.src = data.signedUrl;
+    htmlVideo.addEventListener("loadedmetadata", function inicio() {
+      htmlVideo.removeEventListener("loadedmetadata", inicio);
       ui.loading.hidden = true;
-      const d = video.duration || 0;
+      const d = htmlVideo.duration || 0;
       if (posicao > 3 && (!d || posicao < d - 3) && !livre) {
-        video.currentTime = posicao;
+        htmlVideo.currentTime = posicao;
         toastPlayer("Continuando de onde você parou");
       }
       atualizarBarra();
@@ -349,8 +457,13 @@
   // ---------- Controles ----------
   function alternar() {
     if (!video.src) return;
-    if (video.paused || video.ended) video.play().catch(() => {});
-    else video.pause();
+    if (video.paused || video.ended) {
+      video.play().catch(() => {});
+      // alguns celulares (iPhone) exigem o 1º toque direto no vídeo do YouTube
+      if (video === yt) setTimeout(() => {
+        if (video === yt && yt.paused && !yt.ended) { player.classList.add("yt-toque"); toastPlayer("Toque no vídeo para começar"); }
+      }, 1800);
+    } else video.pause();
   }
   function voltar10() {
     if (!video.src) return;
@@ -358,7 +471,16 @@
     toastPlayer("−10 segundos");
   }
   function tentarAvancar() {
+    if (!video.src) return;
     if (livre) { video.currentTime = Math.min(video.duration || 0, video.currentTime + 10); return; }
+    if (atualAula?.permite_avancar) {
+      const d = video.duration || atualAula.duracao_seg || 0;
+      const alvo = d ? Math.min(d - 0.5, video.currentTime + 10) : video.currentTime + 10;
+      maxVisto = Math.max(maxVisto, alvo);
+      video.currentTime = alvo;
+      toastPlayer("+10 segundos");
+      return;
+    }
     toastPlayer("Avançar não é permitido. Assista até o fim para liberar a próxima aula.");
   }
 
@@ -367,18 +489,19 @@
   ui.click.addEventListener("click", alternar);
   ui.click.addEventListener("dblclick", () => telaCheia());
   ui.back.addEventListener("click", voltar10);
+  ui.fwd.addEventListener("click", tentarAvancar);
 
   ui.track.addEventListener("click", (e) => {
     const d = video.duration;
     if (!d) return;
-    if (!livre) { toastPlayer("Para rever, use o botão “Voltar 10s”. Avançar não é permitido."); return; }
+    if (!livre) { toastPlayer(atualAula?.permite_avancar ? "Use os botões “Voltar 10s” e “Avançar 10s”." : "Para rever, use o botão “Voltar 10s”. Avançar não é permitido."); return; }
     const r = ui.track.getBoundingClientRect();
     video.currentTime = Math.max(0, Math.min(d, ((e.clientX - r.left) / r.width) * d));
   });
 
   ui.mute.addEventListener("click", () => { video.muted = !video.muted; });
   ui.vol.addEventListener("input", () => { video.volume = Number(ui.vol.value); video.muted = video.volume === 0; });
-  video.addEventListener("volumechange", () => {
+  on("volumechange", () => {
     const mudo = video.muted || video.volume === 0;
     ui.mute.innerHTML = mudo ? ICONES.mute : ICONES.vol;
     ui.mute.setAttribute("aria-label", mudo ? "Ligar o som" : "Tirar o som");
@@ -393,7 +516,7 @@
     }
     if (player.requestFullscreen) player.requestFullscreen().catch(() => {});
     else if (player.webkitRequestFullscreen) player.webkitRequestFullscreen();
-    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen(); // iPhone
+    else if (video === htmlVideo && htmlVideo.webkitEnterFullscreen) htmlVideo.webkitEnterFullscreen(); // iPhone
   }
   ui.full.addEventListener("click", telaCheia);
 
@@ -407,7 +530,7 @@
     else if (k === "m") { e.preventDefault(); video.muted = !video.muted; }
   });
 
-  video.addEventListener("contextmenu", (e) => e.preventDefault());
+  htmlVideo.addEventListener("contextmenu", (e) => e.preventDefault());
   player.addEventListener("contextmenu", (e) => e.preventDefault());
 
   // Esconde a barra quando o mouse fica parado
@@ -421,9 +544,14 @@
   player.addEventListener("touchstart", acordar, { passive: true });
 
   // ---------- Regra principal: não deixa avançar ----------
-  video.addEventListener("timeupdate", () => {
+  let ultimoTick = 0; // relógio real do último timeupdate (aba minimizada atualiza mais devagar)
+  on("timeupdate", () => {
     const c = video.currentTime;
-    if (!livre && c > maxVisto + 1.5) {
+    const agora = performance.now();
+    const passou = ultimoTick && !video.paused ? (agora - ultimoTick) / 1000 : 0;
+    ultimoTick = agora;
+    const folga = Math.max(1.5, passou * 1.1 + 1);
+    if (!livre && !atualAula?.permite_avancar && c > maxVisto + folga) {
       // pulo detectado (tela cheia nativa do celular, atalhos do navegador etc.)
       video.currentTime = maxVisto;
       toastPlayer("Avançar não é permitido.");
@@ -432,39 +560,53 @@
     if (c > maxVisto) maxVisto = c;
     atualizarBarra();
   });
-  video.addEventListener("seeking", () => {
+  on("seeking", () => {
     if (!livre && video.currentTime > maxVisto + 1) {
       video.currentTime = maxVisto;
       toastPlayer("Avançar não é permitido.");
     }
   });
-  video.addEventListener("ratechange", () => {
+  on("ratechange", () => {
     if (!livre && video.playbackRate !== 1) video.playbackRate = 1;
   });
 
-  video.addEventListener("play", () => {
+  on("play", () => {
     atualizarBotoes();
     acordar();
     clearInterval(tickSalvar);
     tickSalvar = setInterval(() => salvarProgresso(false), 8000);
   });
-  video.addEventListener("pause", () => {
+  on("pause", () => {
     atualizarBotoes();
     clearInterval(tickSalvar);
     salvarProgresso(false);
   });
-  video.addEventListener("waiting", () => { ui.loading.hidden = false; });
-  video.addEventListener("playing", () => { ui.loading.hidden = true; });
-  video.addEventListener("canplay", () => { ui.loading.hidden = true; });
+  on("waiting", () => { ui.loading.hidden = false; });
+  on("playing", () => { ui.loading.hidden = true; player.classList.remove("yt-toque"); });
+  // grava a duração do vídeo do YouTube na primeira vez que alguém assiste
+  on("loadedmetadata", () => {
+    const a = atualAula;
+    if (video !== yt || !a || a.duracao_seg || !yt.duration) return;
+    a.duracao_seg = Math.round(yt.duration);
+    sb.rpc("registrar_duracao", { p_aula: a.id, p_seg: a.duracao_seg }).then(() => {});
+    renderInfo(); renderTrilha(); atualizarBarra();
+  });
+  on("canplay", () => { ui.loading.hidden = true; });
 
-  video.addEventListener("error", async () => {
+  on("error", async (e) => {
+    if (video === yt) {
+      ui.loading.hidden = true;
+      const bloqueado = [101, 150].includes(e.detail);
+      toastPlayer(bloqueado ? "Este vídeo não permite ser exibido fora do YouTube. Avise a PATOX." : "Não foi possível tocar o vídeo. Atualize a página.");
+      return;
+    }
     if (!atualAula?.video_path || urlRenovada || !video.getAttribute("src")) return;
     urlRenovada = true; // o link do vídeo expirou: pega um novo e continua
     const pos = video.currentTime;
     await carregarVideo(pos);
   });
 
-  video.addEventListener("ended", async () => {
+  on("ended", async () => {
     clearInterval(tickSalvar);
     atualizarBotoes();
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

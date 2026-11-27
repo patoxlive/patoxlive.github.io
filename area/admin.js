@@ -218,7 +218,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
       <div class="card" style="margin-bottom:1.25rem">
         <div class="card__head">
           <div>
-            <h2>${esc(m.titulo)} ${m.publicado ? "" : '<span class="chip chip--live">Oculto</span>'}</h2>
+            <h2>${esc(m.titulo)} ${m.publicado ? "" : '<span class="chip chip--live">Oculto</span>'} ${m.sequencial === false ? '<span class="chip">Ordem livre</span>' : ""}</h2>
             <span class="muted">${lista.length} aula${lista.length === 1 ? "" : "s"}${m.descricao ? " · " + esc(m.descricao) : ""}</span>
           </div>
           <div class="tabela__acoes">
@@ -236,7 +236,8 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
             <div>
               <div class="aula-row__title">Aula ${i + 1} · ${esc(a.titulo)}</div>
               <div class="aula-row__meta">
-                ${a.video_path ? `<span class="chip chip--ok">Vídeo enviado${a.duracao_seg ? " · " + duracaoTexto(a.duracao_seg) : ""}</span>` : '<span class="chip chip--live">Sem vídeo</span>'}
+                ${a.youtube_id ? `<span class="chip chip--ok">YouTube${a.duracao_seg ? " · " + duracaoTexto(a.duracao_seg) : ""}</span>` : a.video_path ? `<span class="chip chip--ok">Vídeo enviado${a.duracao_seg ? " · " + duracaoTexto(a.duracao_seg) : ""}</span>` : '<span class="chip chip--live">Sem vídeo</span>'}
+                ${a.permite_avancar ? '<span class="chip">Avançar 10s liberado</span>' : ""}
                 ${a.publicado ? "" : '<span class="chip">Oculta</span>'}
               </div>
             </div>
@@ -297,13 +298,14 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
     $("m-titulo").value = m ? m.titulo : `Módulo ${modulos.length + 1}`;
     $("m-desc").value = m?.descricao || "";
     $("m-pub").checked = m ? m.publicado : true;
+    $("m-seq").checked = m ? m.sequencial !== false : true;
     $("dlg-modulo").showModal();
   }
   $("novo-modulo").addEventListener("click", () => abrirModulo(null));
   $("m-cancelar").addEventListener("click", () => $("dlg-modulo").close());
   $("form-modulo").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const dados = { titulo: $("m-titulo").value.trim(), descricao: $("m-desc").value.trim(), publicado: $("m-pub").checked };
+    const dados = { titulo: $("m-titulo").value.trim(), descricao: $("m-desc").value.trim(), publicado: $("m-pub").checked, sequencial: $("m-seq").checked };
     if (!dados.titulo) return;
     const q = moduloEditando
       ? sb.from("modulos").update(dados).eq("id", moduloEditando.id)
@@ -324,6 +326,8 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
     $("a-titulo").value = a?.titulo || "";
     $("a-desc").value = a?.descricao || "";
     $("a-pub").checked = a ? a.publicado : true;
+    $("a-yt").value = a?.youtube_id ? "https://youtu.be/" + a.youtube_id : "";
+    $("a-avanca").checked = a ? !!a.permite_avancar : false;
     $("a-video").value = "";
     $("a-drop-txt").textContent = a?.video_path ? "Trocar o vídeo (opcional)" : "Escolher vídeo (MP4)";
     $("a-drop-sub").textContent = `Até ${LIMITE_MB} MB. Dica: exporte em 720p para ficar leve.`;
@@ -398,12 +402,24 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
     erro.hidden = true;
     const titulo = $("a-titulo").value.trim();
     if (!titulo) { erro.textContent = "Dê um título para a aula."; erro.hidden = false; return; }
+    const ytTxt = $("a-yt").value.trim();
+    const ytId = ytTxt ? ((ytTxt.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/|live\/)([A-Za-z0-9_-]{11})/) || [])[1] || (/^[A-Za-z0-9_-]{11}$/.test(ytTxt) ? ytTxt : null)) : null;
+    if (ytTxt && !ytId) { erro.textContent = "Não reconheci esse link do YouTube. Cole o link completo do vídeo (ex.: https://youtu.be/...)."; erro.hidden = false; return; }
+    if (ytId && arquivo) { erro.textContent = "Escolha só uma opção: enviar o arquivo OU colar o link do YouTube."; erro.hidden = false; return; }
     enviando = true;
     $("a-salvar").disabled = true;
     $("a-cancelar").disabled = true;
     try {
-      const dados = { titulo, descricao: $("a-desc").value.trim(), publicado: $("a-pub").checked };
+      const dados = { titulo, descricao: $("a-desc").value.trim(), publicado: $("a-pub").checked, permite_avancar: $("a-avanca").checked };
       let antigo = null;
+      if (ytId) {
+        dados.youtube_id = ytId;
+        if (ytId !== aulaEditando?.youtube_id) dados.duracao_seg = null; // o player registra a duração
+        if (aulaEditando?.video_path) { antigo = aulaEditando.video_path; dados.video_path = null; }
+      } else if (aulaEditando?.youtube_id && !arquivo) {
+        dados.youtube_id = null; // link apagado
+        dados.duracao_seg = null;
+      }
       if (arquivo) {
         const ext = (arquivo.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
         const path = `modulo-${moduloDaAula.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
@@ -413,6 +429,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
         $("a-uptxt").textContent = "Vídeo enviado! Salvando aula…";
         antigo = aulaEditando?.video_path || null;
         dados.video_path = path;
+        dados.youtube_id = null;
         dados.duracao_seg = duracaoArquivo;
       }
       if (aulaEditando) {

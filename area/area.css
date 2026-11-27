@@ -580,3 +580,10 @@
 .evolucao__topo span { font-size: 0.88rem; font-weight: 700; }
 .podio__nome { max-width: 100%; }
 .criador-tt { font-weight: 800; }
+
+/* Vídeo do YouTube dentro do player da PATOX */
+.player__yt { position: absolute; inset: 0; background: #000; }
+.player__yt iframe, .player__yt > div { width: 100%; height: 100%; border: 0; display: block; }
+.player__yt iframe { pointer-events: none; } /* só os controles da PATOX funcionam */
+.player.yt-toque .player__yt iframe { pointer-events: auto; }
+.player.yt-toque .player__click, .player.yt-toque .player__big { display: none; }
