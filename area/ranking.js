@@ -19,7 +19,7 @@
     sb.from("diamantes_mes").select("criador_id, mes, quantidade").in("mes", [M0, M1, M2]),
     sb.from("penalidades").select("criador_id, mes, motivo"),
     sb.rpc("meses_ranking"),
-    sb.from("pagamentos").select("criador_id, mes, pago_em"),
+    sb.from("pagamentos").select("criador_id, mes, pago_em, valor, pago, obs"),
   ]);
   if (rl.error || !rl.data?.length) {
     app.innerHTML = `<div class="ranking"><div class="vazio"><h2>Não foi possível carregar as ligas</h2><p>Verifique sua internet e atualize a página.</p><button class="btn btn--primary" onclick="location.reload()">Tentar de novo</button></div></div>`;
@@ -81,6 +81,7 @@
       : sit.premio > 0 ? `Por ter ${sit.tipo === "avancou" ? "avançado para" : "se mantido na liga"} ${esc(sit.liga.nome)}.`
       : "Suba de liga para começar a ganhar premiações.";
     const nivelTT = minhaFotoM1?.status_nivel;
+    const valorMes = pg1 ? Number(pg1.valor) : sit.premio; // a PATOX pode ajustar o valor
     blocoMinha = `
       <section class="minha-liga" style="--liga-cor:${sit.liga.cor}" aria-label="Sua liga">
         <div class="minha-liga__selo">${seloLiga(sit.liga, 112)}</div>
@@ -95,8 +96,8 @@
         </div>
         <div class="premio">
           <div class="premio__label">Premiação do mês</div>
-          <div class="premio__valor">${moeda(sit.premio)}</div>
-          <div class="premio__obs">${obs}${pg1 && sit.premio > 0 ? `<br><strong style="color:#7BE0A6">✓ Pago em ${new Date(pg1.pago_em).toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}</strong>` : ""}</div>
+          <div class="premio__valor">${moeda(valorMes)}</div>
+          <div class="premio__obs">${pg1 && valorMes !== sit.premio ? (pg1.obs ? esc(pg1.obs) : "Valor definido pela equipe PATOX.") : obs}${pg1?.pago && valorMes > 0 ? `<br><strong style="color:#7BE0A6">✓ Pago em ${new Date(pg1.pago_em).toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}</strong>` : ""}</div>
         </div>
       </section>`;
 

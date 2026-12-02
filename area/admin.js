@@ -749,29 +749,18 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
   });
 
 
-  // ---------- Fechamento do mês: resultado e pagamentos ----------
+  // ---------- Pagamentos: meses concluídos / em andamento ----------
   const NIVEL_CHIP = { "Subiu de nível": "chip--ok", "Mantido": "", "Não foi mantido": "chip--live" };
   const SIT_TXT = { avancou: "↑ Avançou", manteve: "= Manteve", caiu: "↓ Caiu" };
-  let fech = { mes: null, linhas: [] };
-  let mesesFech = [];
+  const Mes = (iso, ano) => { const n = nomeMes(iso, ano); return n[0].toUpperCase() + n.slice(1); };
+  const paraReais = (v) => { const t = String(v ?? "").replace(/[^\d,.]/g, ""); if (!t) return NaN; return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); };
+  let mesesPag = [], mesPag = null, linhasPag = [];
+  const cachePag = new Map();
 
-  async function carregarFechamento() {
-    const sel = $("f-mes");
-    const { data: ms } = await sb.rpc("meses_ranking");
-    mesesFech = ms || [];
-    if (!mesesFech.length) { $("f-lista").innerHTML = '<div class="card__body muted">Importe a planilha “Dados do criador” para ver o fechamento.</div>'; $("f-resumo").innerHTML = ""; return; }
-    const atual = sel.value;
-    sel.innerHTML = mesesFech.map((m) => `<option value="${m.mes}">${nomeMes(m.mes, true)}${m.mes < M0 ? ` · pagar em ${nomeMes(mesISO(1, m.mes))}` : " · em andamento"}</option>`).join("");
-    const padrao = (mesesFech.find((m) => m.mes < M0) || mesesFech[0]).mes;
-    sel.value = mesesFech.some((m) => m.mes === atual) ? atual : padrao;
-    await montarFechamento(sel.value);
-  }
-  $("f-mes").addEventListener("change", () => montarFechamento($("f-mes").value));
-
-  async function montarFechamento(X) {
-    const Xa = mesISO(-1, X), Xp = mesISO(1, X);
-    const info = mesesFech.find((m) => m.mes === X);
-    $("f-lista").innerHTML = '<div class="card__body muted">Carregando…</div>';
+  async function dadosMes(X) {
+    if (cachePag.has(X)) return cachePag.get(X);
+    const Xa = mesISO(-1, X);
+    const info = mesesPag.find((m) => m.mes === X);
     const [l, c, f, d, pn, pg] = await Promise.all([
       sb.from("ligas").select("*").order("min_diamantes"),
       sb.from("criadores").select("id, usuario, ativo, user_id"),
@@ -780,104 +769,218 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
       sb.from("penalidades").select("*").eq("mes", X),
       sb.from("pagamentos").select("*").eq("mes", X),
     ]);
-    if (f.error || l.error) { $("f-lista").innerHTML = '<div class="card__body"><div class="alert alert--erro">Não foi possível carregar o fechamento.</div></div>'; return; }
-    const ligasF = l.data;
+    if (f.error || l.error) throw new Error("Não foi possível carregar os pagamentos.");
     const cr = new Map((c.data || []).map((x) => [x.id, x]));
     const q = new Map((d.data || []).map((r) => [r.criador_id + "|" + r.mes, r.quantidade]));
     const pen = new Map((pn.data || []).map((r) => [r.criador_id, r]));
-    const pagos = new Map((pg.data || []).map((r) => [r.criador_id, r]));
-    fech = {
-      mes: X,
-      linhas: (f.data || []).map((foto) => {
-        const dia = q.get(foto.criador_id + "|" + X) ?? foto.diamantes;
-        const s = situacao(ligasF, dia, q.get(foto.criador_id + "|" + Xa) || 0, pen.has(foto.criador_id));
-        const valorBruto = situacao(ligasF, dia, q.get(foto.criador_id + "|" + Xa) || 0, false).premio;
-        return { foto, cr: cr.get(foto.criador_id) || { usuario: "?" }, dia, s, valorBruto, pen: pen.get(foto.criador_id), pago: pagos.get(foto.criador_id) };
-      }).sort((a, b) => b.valorBruto - a.valorBruto || b.dia - a.dia),
-    };
-    renderFechamento(Xp, info);
+    const regs = new Map((pg.data || []).map((r) => [r.criador_id, r]));
+    const linhas = (f.data || []).map((foto) => {
+      const id = foto.criador_id;
+      const dia = q.get(id + "|" + X) ?? foto.diamantes;
+      const ant = q.get(id + "|" + Xa) || 0;
+      const s = situacao(l.data, dia, ant, pen.has(id));
+      const bruto = situacao(l.data, dia, ant, false).premio;
+      const reg = regs.get(id) || null;
+      const valor = reg ? Number(reg.valor) : s.premio;
+      return { id, foto, cr: cr.get(id) || { usuario: "?" }, dia, s, calc: s.premio, bruto, pen: pen.get(id), reg, valor, pago: !!reg?.pago, ajustado: !!reg && Number(reg.valor) !== s.premio };
+    }).sort((a, b) => b.valor - a.valor || b.dia - a.dia);
+    const r = { linhas, info, total: linhas.reduce((t, x) => t + x.valor, 0), pago: linhas.filter((x) => x.pago).reduce((t, x) => t + x.valor, 0) };
+    cachePag.set(X, r);
+    return r;
   }
 
-  function renderFechamento(Xp, info) {
-    const X = fech.mes, L = fech.linhas;
-    const aPagar = L.reduce((t, r) => t + r.s.premio, 0);
-    const pago = L.filter((r) => r.pago).reduce((t, r) => t + Number(r.pago.valor), 0);
-    const cont = (fn) => L.filter(fn).length;
-    const emAndamento = X >= M0;
-    $("f-resumo").innerHTML = `
-      ${emAndamento ? `<div class="card__body" style="padding-bottom:0"><div class="alert alert--info">${nomeMes(X)[0].toUpperCase() + nomeMes(X).slice(1)} ainda está em andamento (dados até ${info.ultima_data.slice(8, 10)}/${info.ultima_data.slice(5, 7)}). Os valores abaixo são uma prévia.</div></div>` : ""}
-      <div class="numeros" style="padding:1.25rem">
-        <div class="numero-card"><span class="valor-label">Total a pagar em ${nomeMes(Xp)}</span><strong>${moeda(aPagar)}</strong><small>${cont((r) => r.s.premio > 0)} streamer(s) com premiação</small></div>
-        <div class="numero-card"><span class="valor-label">Já pago</span><strong style="color:#17804A">${moeda(pago)}</strong><small>falta ${moeda(Math.max(0, aPagar - pago))}</small></div>
-        <div class="numero-card"><span class="valor-label">Ligas (PATOX)</span><strong>${cont((r) => r.s.tipo === "avancou")} avançaram</strong><small>${cont((r) => r.s.tipo === "manteve" && r.s.liga.min_diamantes > 0)} mantiveram · ${cont((r) => r.s.tipo === "caiu")} caíram · ${cont((r) => r.s.liga.min_diamantes === 0)} no Ovo</small></div>
-        <div class="numero-card"><span class="valor-label">Nível no TikTok</span><strong>${cont((r) => r.foto.status_nivel === "Subiu de nível")} subiram</strong><small>${cont((r) => r.foto.status_nivel === "Mantido")} mantiveram · ${cont((r) => r.foto.status_nivel === "Não foi mantido")} não mantiveram</small></div>
+  async function carregarFechamento() {
+    cachePag.clear();
+    const { data: ms } = await sb.rpc("meses_ranking");
+    mesesPag = ms || [];
+    if (!mesesPag.length) { $("p-meses").innerHTML = '<div class="muted">Importe a planilha “Dados do criador” para ver os pagamentos.</div>'; $("p-mes").innerHTML = ""; return; }
+    if (!mesesPag.some((m) => m.mes === mesPag)) mesPag = (mesesPag.find((m) => m.mes < M0) || mesesPag[0]).mes;
+    await renderMesesPag();
+    await renderMesPag();
+  }
+
+  async function renderMesesPag() {
+    const cards = await Promise.all(mesesPag.map(async (m) => {
+      const fechado = m.mes < M0;
+      let d = null; try { d = await dadosMes(m.mes); } catch (_) {}
+      const falta = d ? d.total - d.pago : 0;
+      return `<button type="button" class="mes-card ${fechado ? "" : "mes-card--andamento"}" data-pmes="${m.mes}" aria-pressed="${m.mes === mesPag}">
+        <span class="mes-card__topo"><strong>${Mes(m.mes, true)}</strong><span class="chip ${fechado ? (falta > 0 ? "chip--live" : "chip--ok") : ""}">${fechado ? (falta > 0 ? "Concluído · falta pagar" : "Concluído · tudo pago") : "Em andamento"}</span></span>
+        <span class="mes-card__linha">${fechado ? `Pagar em ${nomeMes(mesISO(1, m.mes))}` : `Dados até ${m.ultima_data.slice(8, 10)}/${m.ultima_data.slice(5, 7)} · prévia`}</span>
+        ${d ? `<span class="mes-card__valores"><span>Total <b>${moeda(d.total)}</b></span><span>Pago <b style="color:#17804A">${moeda(d.pago)}</b></span><span>Falta <b>${moeda(falta)}</b></span></span>` : ""}
+      </button>`;
+    }));
+    $("p-meses").innerHTML = cards.join("");
+  }
+  $("p-meses").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-pmes]");
+    if (!b) return;
+    mesPag = b.dataset.pmes;
+    $("p-meses").querySelectorAll("[data-pmes]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.pmes === mesPag)));
+    await renderMesPag();
+  });
+
+  async function renderMesPag() {
+    const X = mesPag, Xp = mesISO(1, X), fechado = X < M0;
+    let d;
+    try { d = await dadosMes(X); } catch (err) { $("p-mes").innerHTML = `<div class="alert alert--erro">${esc(err.message)}</div>`; return; }
+    linhasPag = d.linhas;
+    const falta = d.linhas.filter((r) => r.valor > 0 && !r.pago);
+    const pagos = d.linhas.filter((r) => r.pago);
+    const cont = (fn) => d.linhas.filter(fn).length;
+    const linhaLista = (r, tipo) => `
+      <div class="pag-item" data-pid="${esc(r.id)}">
+        ${seloLiga(r.s.liga, 34)}
+        <div style="min-width:0">
+          <div class="criador-tt">@${esc(r.cr.usuario)}${r.cr.ativo === false ? ' <span class="chip chip--live">Saiu</span>' : ""}</div>
+          <div class="muted" style="font-size:.82rem">${esc(r.s.liga.nome)} · ${SIT_TXT[r.s.tipo]} · ${numero(r.dia)} diamantes${r.ajustado ? ` · <span title="Valor da tabela: ${moeda(r.calc)}">valor ajustado</span>` : ""}${r.foto.status_nivel === "Não foi mantido" && r.valor > 0 ? ' · <span title="No TikTok o nível não foi mantido">⚠️ TikTok: não manteve</span>' : ""}</div>
+          ${tipo === "pago" ? `<div class="muted" style="font-size:.8rem">Pago em ${new Date(r.reg.pago_em).toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}${r.reg.obs ? " · " + esc(r.reg.obs) : ""}</div>` : r.reg?.obs ? `<div class="muted" style="font-size:.8rem">${esc(r.reg.obs)}</div>` : ""}
+        </div>
+        <strong class="pag-item__valor">${moeda(r.valor)}</strong>
+        <div class="tabela__acoes">
+          ${tipo === "pago"
+            ? `<button class="btn btn--outline btn--sm" type="button" data-pacao="desfazer">Desfazer</button>`
+            : `<button class="btn btn--primary btn--sm" type="button" data-pacao="pagar" ${fechado ? "" : 'disabled title="O mês ainda está em andamento"'}>Marcar como pago</button>`}
+          <button class="btn btn--ghost btn--sm" type="button" data-pacao="editar">Editar</button>
+        </div>
       </div>`;
-    if (!L.length) { $("f-lista").innerHTML = '<div class="card__body muted">Sem dados para este mês.</div>'; return; }
-    $("f-lista").innerHTML = `
-      <div style="overflow-x:auto">
-      <table class="tabela">
-        <thead><tr><th>TikTok</th><th>Diamantes</th><th>Horas / dias</th><th>Nível no TikTok</th><th>Liga em ${nomeMes(Xp)}</th><th>Situação</th><th>Valor</th><th>Perdeu prêmio?</th><th>Pago?</th></tr></thead>
-        <tbody>${L.map((r, i) => {
-          const tt = r.foto.status_nivel;
-          const alerta = r.s.premio > 0 && tt === "Não foi mantido" ? ' <span title="A PATOX paga pela liga (diamantes), mas no TikTok o nível não foi mantido. Confira antes de pagar." style="cursor:help">⚠️</span>' : "";
-          return `<tr data-f="${i}">
+    $("p-mes").innerHTML = `
+      <div class="card">
+        <div class="card__head">
+          <div>
+            <h2>${Mes(X, true)} <span class="chip ${fechado ? "chip--ok" : ""}">${fechado ? "Concluído" : "Em andamento"}</span></h2>
+            <span class="muted">Diamantes de ${nomeMes(X)} · premiação paga em ${nomeMes(Xp)}</span>
+          </div>
+          <button class="btn btn--primary btn--sm" type="button" id="p-copiar">Copiar lista de pagamento</button>
+        </div>
+        ${fechado ? "" : `<div class="card__body" style="padding-bottom:0"><div class="alert alert--info">Mês em andamento (dados até ${d.info.ultima_data.slice(8, 10)}/${d.info.ultima_data.slice(5, 7)}). Os valores são uma prévia e mudam a cada planilha. O botão “Marcar como pago” libera quando o mês terminar.</div></div>`}
+        <div class="numeros" style="padding:1.25rem">
+          <div class="numero-card"><span class="valor-label">Total do mês</span><strong>${moeda(d.total)}</strong><small>${cont((r) => r.valor > 0)} streamer(s) com premiação</small></div>
+          <div class="numero-card"><span class="valor-label">Já pago</span><strong style="color:#17804A">${moeda(d.pago)}</strong><small>${pagos.length} pagamento(s)</small></div>
+          <div class="numero-card"><span class="valor-label">Falta pagar</span><strong style="color:${d.total - d.pago > 0 ? "var(--error)" : "inherit"}">${moeda(d.total - d.pago)}</strong><small>${falta.length} streamer(s)</small></div>
+          <div class="numero-card"><span class="valor-label">Nível no TikTok</span><strong>${cont((r) => r.foto.status_nivel === "Subiu de nível")} subiram</strong><small>${cont((r) => r.foto.status_nivel === "Mantido")} mantiveram · ${cont((r) => r.foto.status_nivel === "Não foi mantido")} não mantiveram</small></div>
+        </div>
+      </div>
+
+      <div class="duas-col">
+        <div class="card">
+          <div class="card__head"><h2>Falta pagar <span class="chip chip--live">${falta.length}</span></h2><strong>${moeda(d.total - d.pago)}</strong></div>
+          <div data-plista>${falta.length ? falta.map((r) => linhaLista(r, "falta")).join("") : `<div class="card__body muted">${pagos.length ? "Tudo pago neste mês. 🎉" : "Ninguém com premiação neste mês."}</div>`}</div>
+        </div>
+        <div class="card">
+          <div class="card__head"><h2>Já pago <span class="chip chip--ok">${pagos.length}</span></h2><strong style="color:#17804A">${moeda(d.pago)}</strong></div>
+          <div data-plista>${pagos.length ? pagos.map((r) => linhaLista(r, "pago")).join("") : '<div class="card__body muted">Nenhum pagamento marcado ainda.</div>'}</div>
+        </div>
+      </div>
+
+      <details class="card">
+        <summary class="card__head" style="cursor:pointer"><h2>Resultado de todos os streamers (${d.linhas.length})</h2><span class="muted">Diamantes, nível no TikTok, liga e ajustes</span></summary>
+        <div style="overflow-x:auto">
+        <table class="tabela" id="p-tabela">
+          <thead><tr><th>TikTok</th><th>Diamantes</th><th>Horas / dias</th><th>Nível no TikTok</th><th>Liga em ${nomeMes(Xp)}</th><th>Situação</th><th>Valor</th><th>Perdeu prêmio?</th><th></th></tr></thead>
+          <tbody>${d.linhas.map((r) => `<tr data-pid="${esc(r.id)}">
             <td><span class="criador-tt">@${esc(r.cr.usuario)}</span>${r.cr.ativo === false ? ' <span class="chip chip--live">Saiu</span>' : ""}</td>
             <td><strong>${numero(r.dia)}</strong></td>
             <td>${horas(r.foto.horas_live)} · ${numero(r.foto.dias_validos)} d</td>
-            <td>${tt ? `<span class="chip ${NIVEL_CHIP[tt] ?? ""}">${esc(tt)}</span>` : '<span class="muted">—</span>'}</td>
+            <td>${r.foto.status_nivel ? `<span class="chip ${NIVEL_CHIP[r.foto.status_nivel] ?? ""}">${esc(r.foto.status_nivel)}</span>` : '<span class="muted">—</span>'}</td>
             <td><span class="lanc-liga">${seloLiga(r.s.liga, 26)}${esc(r.s.liga.nome)}</span></td>
             <td>${SIT_TXT[r.s.tipo]}</td>
-            <td><strong>${moeda(r.s.premio)}</strong>${r.pen ? ` <span class="muted" title="${esc(r.pen.motivo)}">(cancelado)</span>` : ""}${alerta}</td>
-            <td><label class="check" title="${r.pen ? esc(r.pen.motivo) : ""}"><input type="checkbox" data-fpen ${r.pen ? "checked" : ""} ${r.valorBruto > 0 ? "" : "disabled"}> ${r.pen ? "Sim" : "Não"}</label></td>
-            <td><label class="check"><input type="checkbox" data-fpago ${r.pago ? "checked" : ""} ${r.s.premio > 0 || r.pago ? "" : "disabled"}> ${r.pago ? "Pago" : "—"}</label></td>
-          </tr>`;
-        }).join("")}</tbody>
-        <tfoot><tr><td colspan="6">Total</td><td colspan="3">${moeda(aPagar)}</td></tr></tfoot>
-      </table></div>`;
+            <td><strong>${moeda(r.valor)}</strong>${r.pago ? ' <span class="chip chip--ok">Pago</span>' : ""}${r.ajustado ? ' <span class="muted" title="Valor da tabela: ' + moeda(r.calc) + '">(ajustado)</span>' : ""}${r.pen ? ' <span class="muted">(prêmio cancelado)</span>' : ""}</td>
+            <td><label class="check" title="${r.pen ? esc(r.pen.motivo) : ""}"><input type="checkbox" data-ppen ${r.pen ? "checked" : ""} ${r.bruto > 0 || r.pen ? "" : "disabled"}> ${r.pen ? "Sim" : "Não"}</label></td>
+            <td><button class="btn btn--ghost btn--sm" type="button" data-pacao="editar">Editar</button></td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+      </details>`;
   }
 
-  $("f-lista").addEventListener("change", async (e) => {
-    const tr = e.target.closest("tr[data-f]");
-    if (!tr) return;
-    const r = fech.linhas[Number(tr.dataset.f)], X = fech.mes;
-    try {
-      if (e.target.matches("[data-fpago]")) {
-        if (e.target.checked) {
-          const { error } = await sb.from("pagamentos").upsert({ criador_id: r.foto.criador_id, mes: X, valor: r.s.premio, pago_em: new Date().toISOString() });
-          if (error) throw error;
-          toast(`@${r.cr.usuario} marcado como pago (${moeda(r.s.premio)}).`);
-        } else {
-          const { error } = await sb.from("pagamentos").delete().eq("criador_id", r.foto.criador_id).eq("mes", X);
-          if (error) throw error;
-          toast("Pagamento desmarcado.");
-        }
-      }
-      if (e.target.matches("[data-fpen]")) {
-        if (e.target.checked) {
-          const motivo = await confirmar({ titulo: `@${r.cr.usuario} perde a premiação de ${nomeMes(X)}?`, texto: "O valor fica zerado. O motivo aparece só para a pessoa.", botao: "Confirmar", perigo: true, campo: { label: "Motivo", valor: "Banimento de mais de 24h" } });
-          if (motivo == null) { e.target.checked = false; return; }
-          const { error } = await sb.from("penalidades").upsert({ criador_id: r.foto.criador_id, mes: X, motivo: motivo.trim() });
-          if (error) throw error;
-        } else {
-          const { error } = await sb.from("penalidades").delete().eq("criador_id", r.foto.criador_id).eq("mes", X);
-          if (error) throw error;
-        }
-        toast("Premiação atualizada.");
-      }
-    } catch (err) { toast("Não foi possível salvar. Tente de novo.", true); }
-    montarFechamento(X);
+  async function aplicarPagamento(fn) {
+    try { await fn(); }
+    catch (err) { toast("Não foi possível salvar. Tente de novo.", true); }
+    cachePag.delete(mesPag);
+    await renderMesesPag();
+    await renderMesPag();
+  }
+
+  $("p-mes").addEventListener("click", async (e) => {
+    if (e.target.closest("#p-copiar")) return copiarListaPag();
+    const b = e.target.closest("[data-pacao]");
+    if (!b || b.disabled) return;
+    const r = linhasPag.find((x) => x.id === b.closest("[data-pid]").dataset.pid);
+    if (!r) return;
+    const X = mesPag, chave = { criador_id: r.id, mes: X };
+    const acao = b.dataset.pacao;
+    if (acao === "pagar") {
+      await aplicarPagamento(async () => {
+        const { error } = await sb.from("pagamentos").upsert({ ...chave, valor: r.valor, pago: true, pago_em: new Date().toISOString(), obs: r.reg?.obs || "", atualizado_em: new Date().toISOString() });
+        if (error) throw error;
+        toast(`@${r.cr.usuario}: ${moeda(r.valor)} marcado como pago.`);
+      });
+    }
+    if (acao === "desfazer") {
+      await aplicarPagamento(async () => {
+        const q = r.valor === r.calc && !r.reg?.obs
+          ? sb.from("pagamentos").delete().eq("criador_id", r.id).eq("mes", X)
+          : sb.from("pagamentos").update({ pago: false, pago_em: null, atualizado_em: new Date().toISOString() }).eq("criador_id", r.id).eq("mes", X);
+        const { error } = await q;
+        if (error) throw error;
+        toast("Pagamento desmarcado. Voltou para “Falta pagar”.");
+      });
+    }
+    if (acao === "editar") {
+      const novo = await confirmar({
+        titulo: `Valor para @${r.cr.usuario}`,
+        texto: `Pela tabela da PATOX: ${moeda(r.calc)}${r.pen ? " (prêmio cancelado)" : ""}. Digite outro valor para ajustar (ex.: bônus ou desconto), ou deixe ${moeda(r.calc)} para voltar ao valor da tabela.${r.pago ? " Este pagamento já está marcado como pago." : ""}`,
+        botao: "Salvar valor",
+        campo: { label: "Valor (R$)", valor: r.valor.toFixed(2).replace(".", ",") },
+      });
+      if (novo == null) return;
+      const v = Math.round(paraReais(novo) * 100) / 100;
+      if (!isFinite(v) || v < 0) { toast("Valor inválido. Use, por exemplo, 150,00.", true); return; }
+      await aplicarPagamento(async () => {
+        let q;
+        if (r.pago) q = sb.from("pagamentos").update({ valor: v, atualizado_em: new Date().toISOString() }).eq("criador_id", r.id).eq("mes", X);
+        else if (v === r.calc) q = sb.from("pagamentos").delete().eq("criador_id", r.id).eq("mes", X);
+        else q = sb.from("pagamentos").upsert({ ...chave, valor: v, pago: false, pago_em: null, atualizado_em: new Date().toISOString() });
+        const { error } = await q;
+        if (error) throw error;
+        toast(v === r.calc && !r.pago ? "Voltou para o valor da tabela." : `Valor de @${r.cr.usuario} ajustado para ${moeda(v)}.`);
+      });
+    }
   });
 
-  $("f-copiar").addEventListener("click", async () => {
-    const X = fech.mes;
-    if (!X) return;
-    const pagar = fech.linhas.filter((r) => r.s.premio > 0);
-    const txt = `Premiações PATOX LIVE · diamantes de ${nomeMes(X, true)} (pagamento em ${nomeMes(mesISO(1, X))})\n\n` +
-      (pagar.length ? pagar.map((r) => `${r.pago ? "✅" : "⏳"} @${r.cr.usuario} · ${r.s.liga.nome} (${r.s.tipo === "avancou" ? "avançou" : "manteve"}) · ${moeda(r.s.premio)}${r.pago ? " · pago" : ""}`).join("\n") : "Ninguém com premiação neste mês.") +
-      `\n\nTotal: ${moeda(pagar.reduce((t, r) => t + r.s.premio, 0))}`;
+  $("p-mes").addEventListener("change", async (e) => {
+    if (!e.target.matches("[data-ppen]")) return;
+    const r = linhasPag.find((x) => x.id === e.target.closest("[data-pid]").dataset.pid);
+    const X = mesPag;
+    if (e.target.checked) {
+      const motivo = await confirmar({ titulo: `@${r.cr.usuario} perde a premiação de ${nomeMes(X)}?`, texto: "O valor fica zerado. O motivo aparece só para a pessoa.", botao: "Confirmar", perigo: true, campo: { label: "Motivo", valor: "Banimento de mais de 24h" } });
+      if (motivo == null) { e.target.checked = false; return; }
+      await aplicarPagamento(async () => {
+        const { error } = await sb.from("penalidades").upsert({ criador_id: r.id, mes: X, motivo: motivo.trim() });
+        if (error) throw error;
+        toast("Premiação cancelada.");
+      });
+    } else {
+      await aplicarPagamento(async () => {
+        const { error } = await sb.from("penalidades").delete().eq("criador_id", r.id).eq("mes", X);
+        if (error) throw error;
+        toast("Premiação restaurada.");
+      });
+    }
+  });
+
+  async function copiarListaPag() {
+    const X = mesPag;
+    const d = await dadosMes(X);
+    const lista = d.linhas.filter((r) => r.valor > 0);
+    const linha = (r) => `@${r.cr.usuario} · ${r.s.liga.nome} (${r.s.tipo === "avancou" ? "avançou" : r.s.tipo === "manteve" ? "manteve" : "caiu"}) · ${moeda(r.valor)}`;
+    const falta = lista.filter((r) => !r.pago), pagos = lista.filter((r) => r.pago);
+    const txt = `Premiações PATOX LIVE · diamantes de ${nomeMes(X, true)} (pagamento em ${nomeMes(mesISO(1, X))})\n` +
+      (lista.length ? (falta.length ? `\n⏳ Falta pagar:\n${falta.map(linha).join("\n")}\n` : "") + (pagos.length ? `\n✅ Já pago:\n${pagos.map(linha).join("\n")}\n` : "") : "\nNinguém com premiação neste mês.\n") +
+      `\nTotal: ${moeda(d.total)} · Pago: ${moeda(d.pago)} · Falta: ${moeda(d.total - d.pago)}`;
     try { await navigator.clipboard.writeText(txt); toast("Lista copiada! É só colar."); }
     catch (_) { await confirmar({ titulo: "Lista de pagamento", texto: "Copie o texto abaixo:", botao: "Fechar", campo: { label: "Lista", valor: txt } }); }
-  });
+  }
 
   carregarStreamers();
   carregarAulas();
