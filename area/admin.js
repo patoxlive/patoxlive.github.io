@@ -12,7 +12,7 @@
   const AREA_URL = new URL("./", location.href).href;
 
   // ---------- Abas ----------
-  const abas = { streamers: $("t-streamers"), aulas: $("t-aulas"), ranking: $("t-ranking") };
+  const abas = { streamers: $("t-streamers"), aulas: $("t-aulas"), ranking: $("t-ranking"), fechamento: $("t-fechamento") };
   function abrirAba(nome) {
     for (const [k, b] of Object.entries(abas)) {
       const on = k === nome;
@@ -24,6 +24,7 @@
   abas.streamers.addEventListener("click", () => abrirAba("streamers"));
   abas.aulas.addEventListener("click", () => abrirAba("aulas"));
   abas.ranking.addEventListener("click", () => abrirAba("ranking"));
+  abas.fechamento.addEventListener("click", () => { abrirAba("fechamento"); carregarFechamento(); });
   try { const a = localStorage.getItem("patox-admin-aba"); if (a && abas[a]) abrirAba(a); } catch (_) {}
 
   // ---------- Confirmação ----------
@@ -614,6 +615,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
         dias: achar(cab0, "Dias válidos de início de LIVE"), seg: achar(cab0, "Novos seguidores", true), tr: achar(cab0, "Transmissões de LIVE", true),
         mp: achar(cab0, "Diamantes do mês passado", true), bat: achar(cab0, "Batalhas", true), fa: achar(cab0, "Total de Diamantes do Fã-clube", true),
         tfas: achar(cab0, "Total de fãs", true), fas: achar(cab0, "Fãs ativos do Fã-clube", true), st: achar(cab0, "Status", true),
+        niv: achar(cab0, "Status do nível", true), grad: achar(cab0, "Status da graduação", true),
       };
       // "Status" pode bater em "Status da graduação"; usa a coluna exata
       C.st = cab0.findIndex((h) => h === "Status");
@@ -631,6 +633,8 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
           novos_seguidores: inteiro(pega(r, C.seg)), transmissoes: inteiro(pega(r, C.tr)),
           diamantes_mes_passado: inteiro(pega(r, C.mp)), batalhas: inteiro(pega(r, C.bat)),
           diamantes_fa: num(pega(r, C.fa)), total_fas: inteiro(pega(r, C.tfas)), fas_ativos: num(pega(r, C.fas)),
+          status_nivel: ["", "-"].includes(txt(pega(r, C.niv))) ? null : txt(pega(r, C.niv)),
+          status_graduacao: ["", "-"].includes(txt(pega(r, C.grad))) ? null : txt(pega(r, C.grad)),
         });
       }
       if (!out.length) throw new Error("Não encontrei nenhum criador na planilha.");
@@ -744,7 +748,139 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
     toast(error ? "Não foi possível salvar o aviso." : "Aviso salvo!", !!error);
   });
 
+
+  // ---------- Fechamento do mês: resultado e pagamentos ----------
+  const NIVEL_CHIP = { "Subiu de nível": "chip--ok", "Mantido": "", "Não foi mantido": "chip--live" };
+  const SIT_TXT = { avancou: "↑ Avançou", manteve: "= Manteve", caiu: "↓ Caiu" };
+  let fech = { mes: null, linhas: [] };
+  let mesesFech = [];
+
+  async function carregarFechamento() {
+    const sel = $("f-mes");
+    const { data: ms } = await sb.rpc("meses_ranking");
+    mesesFech = ms || [];
+    if (!mesesFech.length) { $("f-lista").innerHTML = '<div class="card__body muted">Importe a planilha “Dados do criador” para ver o fechamento.</div>'; $("f-resumo").innerHTML = ""; return; }
+    const atual = sel.value;
+    sel.innerHTML = mesesFech.map((m) => `<option value="${m.mes}">${nomeMes(m.mes, true)}${m.mes < M0 ? ` · pagar em ${nomeMes(mesISO(1, m.mes))}` : " · em andamento"}</option>`).join("");
+    const padrao = (mesesFech.find((m) => m.mes < M0) || mesesFech[0]).mes;
+    sel.value = mesesFech.some((m) => m.mes === atual) ? atual : padrao;
+    await montarFechamento(sel.value);
+  }
+  $("f-mes").addEventListener("change", () => montarFechamento($("f-mes").value));
+
+  async function montarFechamento(X) {
+    const Xa = mesISO(-1, X), Xp = mesISO(1, X);
+    const info = mesesFech.find((m) => m.mes === X);
+    $("f-lista").innerHTML = '<div class="card__body muted">Carregando…</div>';
+    const [l, c, f, d, pn, pg] = await Promise.all([
+      sb.from("ligas").select("*").order("min_diamantes"),
+      sb.from("criadores").select("id, usuario, ativo, user_id"),
+      sb.from("desempenho").select("*").eq("periodo", "mes").eq("periodo_inicio", X).eq("data", info.ultima_data),
+      sb.from("diamantes_mes").select("criador_id, mes, quantidade").in("mes", [X, Xa]),
+      sb.from("penalidades").select("*").eq("mes", X),
+      sb.from("pagamentos").select("*").eq("mes", X),
+    ]);
+    if (f.error || l.error) { $("f-lista").innerHTML = '<div class="card__body"><div class="alert alert--erro">Não foi possível carregar o fechamento.</div></div>'; return; }
+    const ligasF = l.data;
+    const cr = new Map((c.data || []).map((x) => [x.id, x]));
+    const q = new Map((d.data || []).map((r) => [r.criador_id + "|" + r.mes, r.quantidade]));
+    const pen = new Map((pn.data || []).map((r) => [r.criador_id, r]));
+    const pagos = new Map((pg.data || []).map((r) => [r.criador_id, r]));
+    fech = {
+      mes: X,
+      linhas: (f.data || []).map((foto) => {
+        const dia = q.get(foto.criador_id + "|" + X) ?? foto.diamantes;
+        const s = situacao(ligasF, dia, q.get(foto.criador_id + "|" + Xa) || 0, pen.has(foto.criador_id));
+        const valorBruto = situacao(ligasF, dia, q.get(foto.criador_id + "|" + Xa) || 0, false).premio;
+        return { foto, cr: cr.get(foto.criador_id) || { usuario: "?" }, dia, s, valorBruto, pen: pen.get(foto.criador_id), pago: pagos.get(foto.criador_id) };
+      }).sort((a, b) => b.valorBruto - a.valorBruto || b.dia - a.dia),
+    };
+    renderFechamento(Xp, info);
+  }
+
+  function renderFechamento(Xp, info) {
+    const X = fech.mes, L = fech.linhas;
+    const aPagar = L.reduce((t, r) => t + r.s.premio, 0);
+    const pago = L.filter((r) => r.pago).reduce((t, r) => t + Number(r.pago.valor), 0);
+    const cont = (fn) => L.filter(fn).length;
+    const emAndamento = X >= M0;
+    $("f-resumo").innerHTML = `
+      ${emAndamento ? `<div class="card__body" style="padding-bottom:0"><div class="alert alert--info">${nomeMes(X)[0].toUpperCase() + nomeMes(X).slice(1)} ainda está em andamento (dados até ${info.ultima_data.slice(8, 10)}/${info.ultima_data.slice(5, 7)}). Os valores abaixo são uma prévia.</div></div>` : ""}
+      <div class="numeros" style="padding:1.25rem">
+        <div class="numero-card"><span class="valor-label">Total a pagar em ${nomeMes(Xp)}</span><strong>${moeda(aPagar)}</strong><small>${cont((r) => r.s.premio > 0)} streamer(s) com premiação</small></div>
+        <div class="numero-card"><span class="valor-label">Já pago</span><strong style="color:#17804A">${moeda(pago)}</strong><small>falta ${moeda(Math.max(0, aPagar - pago))}</small></div>
+        <div class="numero-card"><span class="valor-label">Ligas (PATOX)</span><strong>${cont((r) => r.s.tipo === "avancou")} avançaram</strong><small>${cont((r) => r.s.tipo === "manteve" && r.s.liga.min_diamantes > 0)} mantiveram · ${cont((r) => r.s.tipo === "caiu")} caíram · ${cont((r) => r.s.liga.min_diamantes === 0)} no Ovo</small></div>
+        <div class="numero-card"><span class="valor-label">Nível no TikTok</span><strong>${cont((r) => r.foto.status_nivel === "Subiu de nível")} subiram</strong><small>${cont((r) => r.foto.status_nivel === "Mantido")} mantiveram · ${cont((r) => r.foto.status_nivel === "Não foi mantido")} não mantiveram</small></div>
+      </div>`;
+    if (!L.length) { $("f-lista").innerHTML = '<div class="card__body muted">Sem dados para este mês.</div>'; return; }
+    $("f-lista").innerHTML = `
+      <div style="overflow-x:auto">
+      <table class="tabela">
+        <thead><tr><th>TikTok</th><th>Diamantes</th><th>Horas / dias</th><th>Nível no TikTok</th><th>Liga em ${nomeMes(Xp)}</th><th>Situação</th><th>Valor</th><th>Perdeu prêmio?</th><th>Pago?</th></tr></thead>
+        <tbody>${L.map((r, i) => {
+          const tt = r.foto.status_nivel;
+          const alerta = r.s.premio > 0 && tt === "Não foi mantido" ? ' <span title="A PATOX paga pela liga (diamantes), mas no TikTok o nível não foi mantido. Confira antes de pagar." style="cursor:help">⚠️</span>' : "";
+          return `<tr data-f="${i}">
+            <td><span class="criador-tt">@${esc(r.cr.usuario)}</span>${r.cr.ativo === false ? ' <span class="chip chip--live">Saiu</span>' : ""}</td>
+            <td><strong>${numero(r.dia)}</strong></td>
+            <td>${horas(r.foto.horas_live)} · ${numero(r.foto.dias_validos)} d</td>
+            <td>${tt ? `<span class="chip ${NIVEL_CHIP[tt] ?? ""}">${esc(tt)}</span>` : '<span class="muted">—</span>'}</td>
+            <td><span class="lanc-liga">${seloLiga(r.s.liga, 26)}${esc(r.s.liga.nome)}</span></td>
+            <td>${SIT_TXT[r.s.tipo]}</td>
+            <td><strong>${moeda(r.s.premio)}</strong>${r.pen ? ` <span class="muted" title="${esc(r.pen.motivo)}">(cancelado)</span>` : ""}${alerta}</td>
+            <td><label class="check" title="${r.pen ? esc(r.pen.motivo) : ""}"><input type="checkbox" data-fpen ${r.pen ? "checked" : ""} ${r.valorBruto > 0 ? "" : "disabled"}> ${r.pen ? "Sim" : "Não"}</label></td>
+            <td><label class="check"><input type="checkbox" data-fpago ${r.pago ? "checked" : ""} ${r.s.premio > 0 || r.pago ? "" : "disabled"}> ${r.pago ? "Pago" : "—"}</label></td>
+          </tr>`;
+        }).join("")}</tbody>
+        <tfoot><tr><td colspan="6">Total</td><td colspan="3">${moeda(aPagar)}</td></tr></tfoot>
+      </table></div>`;
+  }
+
+  $("f-lista").addEventListener("change", async (e) => {
+    const tr = e.target.closest("tr[data-f]");
+    if (!tr) return;
+    const r = fech.linhas[Number(tr.dataset.f)], X = fech.mes;
+    try {
+      if (e.target.matches("[data-fpago]")) {
+        if (e.target.checked) {
+          const { error } = await sb.from("pagamentos").upsert({ criador_id: r.foto.criador_id, mes: X, valor: r.s.premio, pago_em: new Date().toISOString() });
+          if (error) throw error;
+          toast(`@${r.cr.usuario} marcado como pago (${moeda(r.s.premio)}).`);
+        } else {
+          const { error } = await sb.from("pagamentos").delete().eq("criador_id", r.foto.criador_id).eq("mes", X);
+          if (error) throw error;
+          toast("Pagamento desmarcado.");
+        }
+      }
+      if (e.target.matches("[data-fpen]")) {
+        if (e.target.checked) {
+          const motivo = await confirmar({ titulo: `@${r.cr.usuario} perde a premiação de ${nomeMes(X)}?`, texto: "O valor fica zerado. O motivo aparece só para a pessoa.", botao: "Confirmar", perigo: true, campo: { label: "Motivo", valor: "Banimento de mais de 24h" } });
+          if (motivo == null) { e.target.checked = false; return; }
+          const { error } = await sb.from("penalidades").upsert({ criador_id: r.foto.criador_id, mes: X, motivo: motivo.trim() });
+          if (error) throw error;
+        } else {
+          const { error } = await sb.from("penalidades").delete().eq("criador_id", r.foto.criador_id).eq("mes", X);
+          if (error) throw error;
+        }
+        toast("Premiação atualizada.");
+      }
+    } catch (err) { toast("Não foi possível salvar. Tente de novo.", true); }
+    montarFechamento(X);
+  });
+
+  $("f-copiar").addEventListener("click", async () => {
+    const X = fech.mes;
+    if (!X) return;
+    const pagar = fech.linhas.filter((r) => r.s.premio > 0);
+    const txt = `Premiações PATOX LIVE · diamantes de ${nomeMes(X, true)} (pagamento em ${nomeMes(mesISO(1, X))})\n\n` +
+      (pagar.length ? pagar.map((r) => `${r.pago ? "✅" : "⏳"} @${r.cr.usuario} · ${r.s.liga.nome} (${r.s.tipo === "avancou" ? "avançou" : "manteve"}) · ${moeda(r.s.premio)}${r.pago ? " · pago" : ""}`).join("\n") : "Ninguém com premiação neste mês.") +
+      `\n\nTotal: ${moeda(pagar.reduce((t, r) => t + r.s.premio, 0))}`;
+    try { await navigator.clipboard.writeText(txt); toast("Lista copiada! É só colar."); }
+    catch (_) { await confirmar({ titulo: "Lista de pagamento", texto: "Copie o texto abaixo:", botao: "Fechar", campo: { label: "Lista", valor: txt } }); }
+  });
+
   carregarStreamers();
   carregarAulas();
   carregarRanking();
+  try { if (localStorage.getItem("patox-admin-aba") === "fechamento") carregarFechamento(); } catch (_) {}
 })();

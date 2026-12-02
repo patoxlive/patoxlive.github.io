@@ -39,6 +39,7 @@
       <button type="button" role="tab" aria-selected="true" aria-controls="tab-streamers" id="t-streamers">Streamers</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="tab-aulas" id="t-aulas">Aulas</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="tab-ranking" id="t-ranking">Ranking</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="tab-fechamento" id="t-fechamento">Fechamento</button>
     </div>
 
     <!-- STREAMERS -->
@@ -138,6 +139,29 @@
           <div><button class="btn btn--primary" type="button" id="cfg-salvar">Salvar aviso</button></div>
         </div>
       </div>
+    </section>
+
+    <!-- FECHAMENTO DO MÊS -->
+    <section id="tab-fechamento" role="tabpanel" aria-labelledby="t-fechamento" hidden style="display:grid;gap:1.5rem">
+      <div class="card">
+        <div class="card__head">
+          <div>
+            <h2>Fechamento do mês</h2>
+            <span class="muted">Quem avançou, quem manteve e quanto pagar a cada streamer.</span>
+          </div>
+          <div class="field" style="min-width:230px">
+            <label for="f-mes">Mês dos diamantes</label>
+            <select class="select" id="f-mes"></select>
+          </div>
+        </div>
+        <div id="f-resumo"></div>
+        <div id="f-lista"><div class="card__body muted">Carregando…</div></div>
+        <div class="card__body" style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;border-top:1px solid var(--lilac-100)">
+          <button class="btn btn--primary btn--sm" type="button" id="f-copiar">Copiar lista de pagamento</button>
+          <span class="muted" style="font-size:.85rem">Para colar no WhatsApp ou no grupo da equipe.</span>
+        </div>
+      </div>
+      <div class="nota"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5M12 7.5v.01"/></svg><div><strong>Como o valor é calculado</strong>A liga vem dos diamantes do mês (tabela “Ligas e premiações”). Se a liga subiu em relação ao mês anterior, paga o valor de “Avançou”; se ficou igual, o de “Manteve”; se caiu, não há premiação. A coluna “Nível no TikTok” é o status que o TikTok mostra no Backstage, para você conferir.</div></div>
     </section>
   </main>
 

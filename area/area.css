@@ -587,3 +587,6 @@
 .player__yt iframe { pointer-events: none; } /* só os controles da PATOX funcionam */
 .player.yt-toque .player__yt iframe { pointer-events: auto; }
 .player.yt-toque .player__click, .player.yt-toque .player__big { display: none; }
+
+/* Fechamento: linhas compactas */
+#f-lista td { white-space: nowrap; }
