@@ -73,10 +73,11 @@
   if (eu) {
     const p1 = pen.get(eu.id + "|" + M1);
     const pg1 = pag.get(eu.id + "|" + M1);
-    const sit = situacao(ligas, dm.get(eu.id + "|" + M1) || 0, dm.get(eu.id + "|" + M2) || 0, !!p1);
+    const sit = situacao(ligas, dm.get(eu.id + "|" + M1) || 0, dm.get(eu.id + "|" + M2) || 0, !!p1, minhaFotoM1?.status_nivel);
     ligaAtual = sit.liga;
     const obs = p1
       ? `Sem premiação neste mês${p1.motivo ? ": " + esc(p1.motivo) : "."}`
+      : sit.semTT ? `Em ${nomeMes(M1)} o nível não foi mantido no TikTok, por isso não há premiação neste mês. Bora recuperar!`
       : sit.tipo === "caiu" ? "Quem cai de liga fica sem premiação no mês. Bora recuperar!"
       : sit.premio > 0 ? `Por ter ${sit.tipo === "avancou" ? "avançado para" : "se mantido na liga"} ${esc(sit.liga.nome)}.`
       : "Suba de liga para começar a ganhar premiações.";
@@ -192,7 +193,7 @@
         </ul>
       </div>
 
-      <div class="nota">${ICO_CAL}<div><strong>Como funciona</strong>Os números vêm do painel da agência no TikTok e são atualizados todos os dias pela equipe PATOX. Sua liga muda no início de cada mês, com base nos diamantes do mês anterior. Subiu de liga? Você recebe o valor de “Avançou”. Ficou na mesma? Recebe o valor de “Manteve”.</div></div>
+      <div class="nota">${ICO_CAL}<div><strong>Como funciona</strong>Os números vêm do painel da agência no TikTok e são atualizados todos os dias pela equipe PATOX. Sua liga muda no início de cada mês, com base nos diamantes do mês anterior. Subiu de liga? Você recebe o valor de “Avançou”. Ficou na mesma? Recebe o valor de “Manteve”. Para receber, você também precisa subir ou manter o seu nível no TikTok naquele mês.</div></div>
       ${cfg.aviso_ranking ? `<div class="nota nota--alerta">${ICO_ALERTA}<div><strong>Aviso importante</strong>${esc(cfg.aviso_ranking)}</div></div>` : ""}
     </div>`;
 

@@ -205,14 +205,17 @@
   }
 
   // Situação no mês M: compara a liga de M (diamantes de M-1) com a de M-1 (diamantes de M-2)
-  function situacao(ligas, qtdAnterior, qtdRetrasado, semPremio) {
+  // statusTT = "Status do nível" do TikTok no mês dos diamantes.
+  // Regra da PATOX: se no TikTok o nível "Não foi mantido", não há premiação.
+  function situacao(ligas, qtdAnterior, qtdRetrasado, semPremio, statusTT) {
     const ord = [...ligas].sort((a, b) => a.min_diamantes - b.min_diamantes);
     const liga = ligaPara(ligas, qtdAnterior), antes = ligaPara(ligas, qtdRetrasado);
     const i = ord.indexOf(liga), j = ord.indexOf(antes);
     const tipo = i > j ? "avancou" : i === j ? "manteve" : "caiu";
-    let premio = tipo === "avancou" ? Number(liga.valor_avancou) : tipo === "manteve" ? Number(liga.valor_manteve) : 0;
-    if (semPremio) premio = 0;
-    return { liga, antes, tipo, premio };
+    const base = tipo === "avancou" ? Number(liga.valor_avancou) : tipo === "manteve" ? Number(liga.valor_manteve) : 0;
+    const semTT = statusTT === "Não foi mantido" && base > 0;
+    const premio = semPremio || semTT ? 0 : base;
+    return { liga, antes, tipo, premio, base, semTT };
   }
 
   // Selos das ligas (desenhados em SVG, no tema pato)

@@ -486,7 +486,10 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
     const u0 = f.data?.[0];
     periodoAdm = u0?.periodo === "mes" ? `${u0.periodo_inicio.slice(8, 10)}/${u0.periodo_inicio.slice(5, 7)} a ${u0.periodo_fim.slice(8, 10)}/${u0.periodo_fim.slice(5, 7)}` : "30 dias";
     const foto = new Map((f.data || []).filter((x) => x.data === ultData).map((x) => [x.criador_id, x]));
-    criadoresAdm = (c.data || []).map((cr) => ({ ...cr, foto: foto.get(cr.id) || {}, dm0: dm.get(cr.id + "|" + M0) || 0, dm1: dm.get(cr.id + "|" + M1) || 0, dm2: dm.get(cr.id + "|" + M2) || 0, pen0: pn.get(cr.id + "|" + M0), pen1: pn.get(cr.id + "|" + M1) }))
+    // status do nível no TikTok no mês passado (último dia importado daquele mês)
+    const tt1 = new Map();
+    (f.data || []).filter((x) => x.periodo === "mes" && x.periodo_inicio === M1).forEach((x) => { if (!tt1.has(x.criador_id)) tt1.set(x.criador_id, x.status_nivel); });
+    criadoresAdm = (c.data || []).map((cr) => ({ ...cr, foto: foto.get(cr.id) || {}, dm0: dm.get(cr.id + "|" + M0) || 0, dm1: dm.get(cr.id + "|" + M1) || 0, dm2: dm.get(cr.id + "|" + M2) || 0, pen0: pn.get(cr.id + "|" + M0), pen1: pn.get(cr.id + "|" + M1), tt1: tt1.get(cr.id) }))
       .sort((a, b) => (b.ativo - a.ativo) || ((b.foto.diamantes || 0) - (a.foto.diamantes || 0)));
     renderCriadores();
   }
@@ -497,7 +500,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
     const ligados = new Set(criadoresAdm.map((c) => c.user_id).filter(Boolean));
     let pagarAgora = 0, projetado = 0;
     const linhas = criadoresAdm.map((c) => {
-      const agora = situacao(ligas, c.dm1, c.dm2, !!c.pen1);
+      const agora = situacao(ligas, c.dm1, c.dm2, !!c.pen1, c.tt1);
       const proj = situacao(ligas, c.dm0, c.dm1, !!c.pen0);
       if (c.ativo) { pagarAgora += agora.premio; projetado += proj.premio; }
       const conta = perfisStreamers.find((p) => p.id === c.user_id);
@@ -778,8 +781,8 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
       const id = foto.criador_id;
       const dia = q.get(id + "|" + X) ?? foto.diamantes;
       const ant = q.get(id + "|" + Xa) || 0;
-      const s = situacao(l.data, dia, ant, pen.has(id));
-      const bruto = situacao(l.data, dia, ant, false).premio;
+      const s = situacao(l.data, dia, ant, pen.has(id), foto.status_nivel);
+      const bruto = situacao(l.data, dia, ant, false, foto.status_nivel).premio;
       const reg = regs.get(id) || null;
       const valor = reg ? Number(reg.valor) : s.premio;
       return { id, foto, cr: cr.get(id) || { usuario: "?" }, dia, s, calc: s.premio, bruto, pen: pen.get(id), reg, valor, pago: !!reg?.pago, ajustado: !!reg && Number(reg.valor) !== s.premio };
@@ -833,7 +836,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
         ${seloLiga(r.s.liga, 34)}
         <div style="min-width:0">
           <div class="criador-tt">@${esc(r.cr.usuario)}${r.cr.ativo === false ? ' <span class="chip chip--live">Saiu</span>' : ""}</div>
-          <div class="muted" style="font-size:.82rem">${esc(r.s.liga.nome)} · ${SIT_TXT[r.s.tipo]} · ${numero(r.dia)} diamantes${r.ajustado ? ` · <span title="Valor da tabela: ${moeda(r.calc)}">valor ajustado</span>` : ""}${r.foto.status_nivel === "Não foi mantido" && r.valor > 0 ? ' · <span title="No TikTok o nível não foi mantido">⚠️ TikTok: não manteve</span>' : ""}</div>
+          <div class="muted" style="font-size:.82rem">${esc(r.s.liga.nome)} · ${SIT_TXT[r.s.tipo]} · ${numero(r.dia)} diamantes${r.ajustado ? ` · <span title="Valor da tabela: ${moeda(r.calc)}">valor ajustado</span>` : ""}${r.s.semTT ? ' · <span title="Pela regra, quem não mantém o nível no TikTok não recebe. Valor ajustado manualmente.">⚠️ não manteve no TikTok</span>' : ""}</div>
           ${tipo === "pago" ? `<div class="muted" style="font-size:.8rem">Pago em ${new Date(r.reg.pago_em).toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}${r.reg.obs ? " · " + esc(r.reg.obs) : ""}</div>` : r.reg?.obs ? `<div class="muted" style="font-size:.8rem">${esc(r.reg.obs)}</div>` : ""}
         </div>
         <strong class="pag-item__valor">${moeda(r.valor)}</strong>
@@ -885,7 +888,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
             <td>${r.foto.status_nivel ? `<span class="chip ${NIVEL_CHIP[r.foto.status_nivel] ?? ""}">${esc(r.foto.status_nivel)}</span>` : '<span class="muted">—</span>'}</td>
             <td><span class="lanc-liga">${seloLiga(r.s.liga, 26)}${esc(r.s.liga.nome)}</span></td>
             <td>${SIT_TXT[r.s.tipo]}</td>
-            <td><strong>${moeda(r.valor)}</strong>${r.pago ? ' <span class="chip chip--ok">Pago</span>' : ""}${r.ajustado ? ' <span class="muted" title="Valor da tabela: ' + moeda(r.calc) + '">(ajustado)</span>' : ""}${r.pen ? ' <span class="muted">(prêmio cancelado)</span>' : ""}</td>
+            <td><strong>${moeda(r.valor)}</strong>${r.pago ? ' <span class="chip chip--ok">Pago</span>' : ""}${r.ajustado ? ' <span class="muted" title="Valor da tabela: ' + moeda(r.calc) + '">(ajustado)</span>' : ""}${r.pen ? ' <span class="muted">(prêmio cancelado)</span>' : ""}${r.s.semTT ? ` <span class="muted" title="Pela liga seria ${moeda(r.s.base)}">(não manteve o nível no TikTok)</span>` : ""}</td>
             <td><label class="check" title="${r.pen ? esc(r.pen.motivo) : ""}"><input type="checkbox" data-ppen ${r.pen ? "checked" : ""} ${r.bruto > 0 || r.pen ? "" : "disabled"}> ${r.pen ? "Sim" : "Não"}</label></td>
             <td><button class="btn btn--ghost btn--sm" type="button" data-pacao="editar">Editar</button></td>
           </tr>`).join("")}</tbody>
@@ -929,7 +932,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
     if (acao === "editar") {
       const novo = await confirmar({
         titulo: `Valor para @${r.cr.usuario}`,
-        texto: `Pela tabela da PATOX: ${moeda(r.calc)}${r.pen ? " (prêmio cancelado)" : ""}. Digite outro valor para ajustar (ex.: bônus ou desconto), ou deixe ${moeda(r.calc)} para voltar ao valor da tabela.${r.pago ? " Este pagamento já está marcado como pago." : ""}`,
+        texto: `Pela tabela da PATOX: ${moeda(r.calc)}${r.pen ? " (prêmio cancelado)" : r.s.semTT ? " (não manteve o nível no TikTok)" : ""}. Digite outro valor para ajustar (ex.: bônus ou desconto), ou deixe ${moeda(r.calc)} para voltar ao valor da tabela.${r.pago ? " Este pagamento já está marcado como pago." : ""}`,
         botao: "Salvar valor",
         campo: { label: "Valor (R$)", valor: r.valor.toFixed(2).replace(".", ",") },
       });
