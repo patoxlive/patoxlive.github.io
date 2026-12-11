@@ -184,6 +184,8 @@
     pause() { try { this.p.pauseVideo(); } catch (_) {} }
     _verDuracao() {
       if (this._dur) return;
+      // logo depois de trocar de vídeo o YouTube ainda devolve a duração do anterior: só aceita a do vídeo certo
+      try { const vd = this.p.getVideoData(); if (!vd || vd.video_id !== this.id) return; } catch (_) { return; }
       let d = 0; try { d = this.p.getDuration(); } catch (_) {}
       if (d > 0) { this._dur = d; this._emit("loadedmetadata"); }
     }
