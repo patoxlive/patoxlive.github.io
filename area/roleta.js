@@ -25,6 +25,7 @@
   const ERROS = {
     sem_tickets: "Você está sem tickets. Faça live: a cada 2 horas você ganha 1 ticket (ele chega no dia seguinte).",
     ainda_nao_comecou: "A roleta ainda não abriu. Volte no dia do lançamento.",
+    roleta_bloqueada: "A roleta ainda está fechada. A equipe da PATOX avisa quando abrir.",
     roleta_fechada: "A roleta não está aberta neste mês.",
     sem_criador: "Sua conta ainda não está ligada ao seu perfil do TikTok. Fale com a equipe da PATOX.",
     sem_acesso: "Sua conta não tem acesso. Fale com a equipe da PATOX.",
@@ -84,6 +85,7 @@
     return;
   }
   if (!E || !E.existe) { telaSimples("A roleta deste mês ainda não abriu", "Assim que a equipe da PATOX abrir, ela aparece aqui."); return; }
+  if (E.bloqueada && !E.admin) { telaSimples(E.tema === "natal" ? "A Roleta de Natal está chegando" : "A roleta está chegando", "A equipe da PATOX vai avisar quando ela abrir. Enquanto isso, bora fazer live!"); return; }
   if (E.sem_criador) { telaSimples("Falta ligar a sua conta", "Sua conta ainda não está ligada ao seu perfil do TikTok. Chame a equipe da PATOX que a gente resolve rapidinho."); return; }
 
   const [rf, ri] = await Promise.all([
@@ -388,7 +390,7 @@
     if (verComo) { a.className = "rl-aviso"; a.textContent = `Você está vendo a roleta como @${E.usuario || verComo}. Girar e trocar ficam desligados aqui.`; a.hidden = false; return; }
     if (modoTeste()) {
       a.className = "rl-aviso is-teste";
-      a.textContent = "Modo teste da equipe: seus giros e trocas não contam para ninguém e não aparecem no mural." + (E.liberada ? "" : ` Os streamers só conseguem girar a partir de ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}.`);
+      a.textContent = "Modo teste da equipe: seus giros e trocas não contam para ninguém e não aparecem no mural." + (E.bloqueada ? " A roleta está bloqueada para os streamers. Para liberar, use o Painel da PATOX, aba Roleta." : E.liberada ? "" : ` Os streamers só conseguem girar a partir de ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}.`);
       a.hidden = false; return;
     }
     a.hidden = true;

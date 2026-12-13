@@ -129,8 +129,8 @@
     if (!mostrar) {
       try {
         const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-        const { data } = await sb.from("roleta_meses").select("inicio").eq("mes", mesISO()).maybeSingle();
-        mostrar = !!(data && data.inicio <= hoje);
+        const { data } = await sb.from("roleta_meses").select("inicio, bloqueada").eq("mes", mesISO()).maybeSingle();
+        mostrar = !!(data && !data.bloqueada && data.inicio <= hoje);
       } catch (_) {}
     }
     if (mostrar) links.forEach((a) => { a.hidden = false; });

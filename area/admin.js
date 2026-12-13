@@ -1022,11 +1022,15 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
       <div class="card">
         <div class="card__head">
           <div>
-            <h2>${cfg.tema === "natal" ? "Roleta de Natal" : "Roleta de " + nomeMes(mes)} <span class="chip ${aberta ? "chip--ok" : ""}">${aberta ? "Aberta" : "Abre em " + dm(cfg.inicio)}</span></h2>
+            <h2>${cfg.tema === "natal" ? "Roleta de Natal" : "Roleta de " + nomeMes(mes)} <span class="chip ${cfg.bloqueada ? "chip--live" : aberta ? "chip--ok" : ""}">${cfg.bloqueada ? "Bloqueada para os streamers" : aberta ? "Aberta" : "Abre em " + dm(cfg.inicio)}</span></h2>
             <span class="muted">Horas contam a partir de ${dm(cfg.inicio)} · 1 ticket a cada ${cfg.horas_por_ticket} h · até ${moeda(cfg.limite_pagos_streamer)} em itens pagos por streamer</span>
           </div>
-          <a class="btn btn--primary btn--sm" href="roleta.html">Abrir a roleta (modo teste)</a>
+          <div class="tabela__acoes">
+            <a class="btn btn--ghost btn--sm" href="roleta.html">Abrir a roleta (modo teste)</a>
+            <button class="btn btn--sm ${cfg.bloqueada ? "btn--primary" : "btn--danger"}" type="button" id="r-bloqueio" data-bloq="${cfg.bloqueada ? "0" : "1"}">${cfg.bloqueada ? "Liberar para os streamers" : "Bloquear a roleta"}</button>
+          </div>
         </div>
+        ${cfg.bloqueada ? `<div class="card__body" style="padding-bottom:0"><div class="alert alert--erro">A roleta está bloqueada: os streamers não veem a aba Roleta e não conseguem girar nem trocar. Você continua podendo testar. Quando quiser abrir, aperte “Liberar para os streamers”.</div></div>` : ""}
         ${p.sem_login > 0 ? `<div class="card__body" style="padding-bottom:0"><div class="alert alert--info">${p.sem_login} streamer(s) ativo(s) ainda não têm login na Área do Streamer, então não conseguem usar a roleta. Crie o acesso na aba Streamers.</div></div>` : ""}
         <div class="numeros" style="padding:1.25rem">
           <div class="numero-card"><span class="valor-label">Giros no mês</span><strong>${numero(p.giros)}</strong><small>${lista.length} streamer(s) com login</small></div>
@@ -1067,6 +1071,20 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
       </details>`;
   }
   $("r-painel").addEventListener("click", async (e) => {
+    const bq = e.target.closest("#r-bloqueio");
+    if (bq) {
+      const bloquear = bq.dataset.bloq === "1";
+      const ok = await confirmar(bloquear
+        ? { titulo: "Bloquear a roleta?", texto: "Os streamers deixam de ver a aba Roleta e não conseguem girar nem trocar moedas até você liberar de novo.", botao: "Bloquear", perigo: true }
+        : { titulo: "Liberar a roleta para os streamers?", texto: "A aba Roleta aparece para todos os streamers com login e eles já podem girar com os tickets que tiverem.", botao: "Liberar agora" });
+      if (!ok) return;
+      bq.disabled = true;
+      const { error } = await sb.from("roleta_meses").update({ bloqueada: bloquear }).gte("mes", mesISO());
+      if (error) { toast("Não deu para salvar. Tente de novo.", true); bq.disabled = false; return; }
+      toast(bloquear ? "Roleta bloqueada para os streamers." : "Roleta liberada para os streamers!");
+      carregarRoleta();
+      return;
+    }
     const b = e.target.closest("[data-racao]");
     if (!b) return;
     const id = Number(b.closest("[data-rped]").dataset.rped);
