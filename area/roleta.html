@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Roleta | Área do Streamer PATOX LIVE</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1D0C30">
+  <link rel="icon" href="../assets/images/favicon.ico" sizes="any">
+  <link rel="icon" href="../assets/images/favicon-32.png" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&amp;family=Unbounded:wght@500..800&amp;display=swap">
+  <link rel="stylesheet" href="../assets/css/styles.css">
+  <link rel="stylesheet" href="area.css">
+  <link rel="stylesheet" href="roleta.css">
+  <link rel="preload" href="../assets/images/roleta/pato-roleta-520.webp" as="image" type="image/webp">
+</head>
+<body class="area-body rl-body">
+  <header class="area-top area-top--dark">
+    <div class="area-top__inner">
+      <a class="area-brand" href="curso.html" aria-label="Área do Streamer PATOX LIVE">
+        <img src="../assets/images/patox-marca-clara-240.webp" srcset="../assets/images/patox-marca-clara-240.webp 1x, ../assets/images/patox-marca-clara-462.webp 2x" width="92" height="28" alt="">
+        <span class="area-brand__tag">LIVE</span>
+        <span class="area-brand__sub">Área do Streamer</span>
+      </a>
+      <nav class="area-nav" aria-label="Seções da área">
+        <a href="curso.html">Aulas</a>
+        <a href="ranking.html">Ligas &amp; Ranking</a>
+        <a href="roleta.html" aria-current="page">Roleta</a>
+      </nav>
+      <span class="area-top__spacer"></span>
+      <div data-user-menu></div>
+    </div>
+  </header>
+
+  <main id="app">
+    <div class="carregando"><span class="spinner" aria-label="Carregando"></span></div>
+  </main>
+
+  <div id="rl" class="rl" hidden>
+    <div class="rl-rail" id="rl-rail" aria-hidden="true"></div>
+    <div class="rl-aviso" id="rl-aviso" hidden></div>
+
+    <section class="rl-band rl-jogo">
+      <div class="rl-wrap rl-game">
+        <div class="rl-stage" id="rl-stage">
+          <svg class="rl-stage-bg" id="rl-stagebg" viewBox="0 0 600 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+          <div class="rl-rich" id="rl-rich" aria-hidden="true"></div>
+          <div class="rl-wheel-box"><svg id="rl-wheel" viewBox="0 0 400 400" role="img" aria-label="Roleta com fatias de moedas e três prêmios raros: ring light, microfone e gimbal"></svg></div>
+          <canvas class="rl-snow" id="rl-snow" aria-hidden="true"></canvas>
+        </div>
+
+        <div class="rl-ctrl">
+          <div class="rl-titlebar">
+            <p class="rl-kicker" id="rl-kicker"></p>
+            <button type="button" id="rl-menu" class="rl-menu" aria-controls="rl-drawer" aria-expanded="false"><span class="rl-bars" aria-hidden="true"><i></i><i></i><i></i></span>Missões <b id="rl-mbadge"></b></button>
+          </div>
+          <h1 id="rl-titulo">Roleta PATOX</h1>
+          <p class="rl-sub" id="rl-sub"></p>
+          <p class="rl-raro" id="rl-raro" hidden></p>
+
+          <div class="rl-counts">
+            <div class="rl-count"><svg class="rl-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14a4 4 0 0 1 4-4h28a4 4 0 0 1 4 4v5a5 5 0 0 0 0 10v5a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4v-5a5 5 0 0 0 0-10z" fill="#E91E56"/><path d="M30 12v24" stroke="#FFD0DC" stroke-width="2" stroke-dasharray="3 3"/><path d="M17 19l1.6 3.4 3.7.4-2.8 2.5.8 3.7-3.3-1.9-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z" fill="#FFF3C4"/></svg><div><b id="rl-tk">0</b><span>tickets</span></div></div>
+            <div class="rl-count rl-vault" id="rl-vault"><svg class="rl-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="7" width="40" height="35" rx="6" fill="#5E22A6"/><rect x="9" y="12" width="30" height="25" rx="4" fill="#4C1A8A" stroke="#B08CE8" stroke-width="1.5"/><circle cx="24" cy="24.5" r="7" fill="#E0A21B" stroke="#FBD46A" stroke-width="1.5"/><path d="M24 18v3M24 28v3M17.5 24.5h3M27.5 24.5h3" stroke="#5C3B00" stroke-width="1.6"/><rect x="34" y="20.5" width="3" height="8" rx="1.5" fill="#E0A21B"/><rect x="8" y="42" width="6" height="3" rx="1" fill="#1D0C30"/><rect x="34" y="42" width="6" height="3" rx="1" fill="#1D0C30"/><circle cx="35" cy="7" r="5" fill="#E0A21B"/><circle cx="28" cy="5" r="4" fill="#FBD46A"/></svg><div><b id="rl-cn">0</b><span>moedas</span></div></div>
+          </div>
+          <p class="rl-tkinfo" id="rl-tkinfo"></p>
+
+          <div class="rl-goal"><div class="rl-goal-t"><span id="rl-goalv">Cofre: R$ 0,00</span><span id="rl-goalt"></span></div><div class="rl-bar"><i id="rl-goalb"></i></div></div>
+
+          <button type="button" id="rl-spin" class="rl-spin">Girar (usa 1 ticket)</button>
+          <div id="rl-result" class="rl-result" aria-live="polite"></div>
+
+          <div class="rl-acts">
+            <button type="button" id="rl-openm" class="rl-btn">Ver missões para ganhar tickets</button>
+            <button type="button" id="rl-som" class="rl-btn" aria-pressed="true">Som: ligado</button>
+          </div>
+
+          <div class="rl-streak"><div class="rl-streak-t"><b id="rl-stk">0 dias</b> seguidos de live <span id="rl-stkm"></span></div><div class="rl-dots" id="rl-dots"></div></div>
+
+          <h2 class="rl-h3">Seus últimos giros</h2>
+          <ol id="rl-hist" class="rl-hist"></ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="rl-band rl-wall">
+      <div class="rl-wrap">
+        <h2>Mural de ganhadores</h2>
+        <p class="rl-sub">Os maiores prêmios do mês aparecem aqui para a ninhada toda ver.</p>
+        <div id="rl-mural" class="rl-wallgrid"></div>
+      </div>
+    </section>
+
+    <section class="rl-band" id="loja">
+      <div class="rl-wrap">
+        <h2 id="rl-loja-t">Loja do mês</h2>
+        <p class="rl-sub" id="rl-loja-sub"></p>
+        <div class="rl-lojainfo" id="rl-lojainfo"></div>
+        <p id="rl-status" class="rl-status" aria-live="polite"></p>
+        <div id="rl-shop" class="rl-shop"></div>
+      </div>
+    </section>
+
+    <section class="rl-band rl-alt">
+      <div class="rl-wrap rl-two">
+        <div>
+          <h2>Regras do mês</h2>
+          <ul class="rl-regras" id="rl-regras"></ul>
+        </div>
+        <div>
+          <h2>Chances de cada giro</h2>
+          <div class="rl-scroll"><table class="rl-table" id="rl-odds"></table></div>
+          <p class="rl-fine">O sorteio é feito no servidor da PATOX, na hora do giro. Ninguém escolhe o resultado, nem a equipe. A roleta só mostra o que saiu.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="rl-pop" class="rl-pop" hidden>
+    <div class="rl-pcard" id="rl-pcard" role="dialog" aria-modal="true" aria-labelledby="rl-pt">
+      <div id="rl-part"></div>
+      <div class="rl-pk" id="rl-pk"></div>
+      <h2 id="rl-pt"></h2>
+      <p id="rl-pp"></p>
+      <button type="button" id="rl-pclose">Continuar</button>
+    </div>
+  </div>
+  <canvas id="rl-fx" class="rl-fx" hidden aria-hidden="true"></canvas>
+  <div id="rl-dive" class="rl-dive" hidden aria-hidden="true"></div>
+  <div id="rl-duck" class="rl-duck" hidden aria-hidden="true"><img src="../assets/images/roleta/pato-roleta-260.webp" width="260" height="282" alt=""></div>
+  <div id="rl-dback" class="rl-dback" hidden></div>
+  <aside id="rl-drawer" class="rl-drawer" hidden aria-label="Missões">
+    <div class="rl-dhead"><h2>Missões</h2><button type="button" id="rl-dclose" class="rl-dclose" aria-label="Fechar missões">×</button></div>
+    <p class="rl-fine">As missões se completam sozinhas com os dados do Backstage, um dia depois da live. Você não precisa apertar nada.</p>
+    <div id="rl-mlist"></div>
+  </aside>
+
+  <dialog class="modal" id="rl-confirma">
+    <form method="dialog" class="modal__body">
+      <h2 id="rl-c-t">Trocar moedas?</h2>
+      <p id="rl-c-p" class="muted"></p>
+      <div class="modal__acoes">
+        <button class="btn btn--ghost btn--sm" value="nao">Cancelar</button>
+        <button class="btn btn--primary btn--sm" value="sim" id="rl-c-ok">Trocar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="area.js"></script>
+  <script src="roleta.js"></script>
+</body>
+</html>

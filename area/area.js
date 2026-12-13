@@ -118,6 +118,22 @@
       location.replace("./");
     });
     alvo.querySelector('[data-acao="senha"]').addEventListener("click", () => { fechar(); abrirTrocaSenha(); });
+    mostrarAbaRoleta(admin);
+  }
+
+  // Mostra a aba "Roleta" no menu quando a roleta do mês já abriu (a equipe vê sempre)
+  async function mostrarAbaRoleta(admin) {
+    const links = document.querySelectorAll("[data-nav-roleta]");
+    if (!links.length) return;
+    let mostrar = admin;
+    if (!mostrar) {
+      try {
+        const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+        const { data } = await sb.from("roleta_meses").select("inicio").eq("mes", mesISO()).maybeSingle();
+        mostrar = !!(data && data.inicio <= hoje);
+      } catch (_) {}
+    }
+    if (mostrar) links.forEach((a) => { a.hidden = false; });
   }
 
   function abrirTrocaSenha() {

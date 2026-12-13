@@ -12,7 +12,7 @@
   const AREA_URL = new URL("./", location.href).href;
 
   // ---------- Abas ----------
-  const abas = { streamers: $("t-streamers"), aulas: $("t-aulas"), ranking: $("t-ranking"), fechamento: $("t-fechamento") };
+  const abas = { streamers: $("t-streamers"), aulas: $("t-aulas"), ranking: $("t-ranking"), fechamento: $("t-fechamento"), roleta: $("t-roleta") };
   function abrirAba(nome) {
     for (const [k, b] of Object.entries(abas)) {
       const on = k === nome;
@@ -25,6 +25,7 @@
   abas.aulas.addEventListener("click", () => abrirAba("aulas"));
   abas.ranking.addEventListener("click", () => abrirAba("ranking"));
   abas.fechamento.addEventListener("click", () => { abrirAba("fechamento"); carregarFechamento(); });
+  abas.roleta.addEventListener("click", () => { abrirAba("roleta"); carregarRoleta(); });
   try { const a = localStorage.getItem("patox-admin-aba"); if (a && abas[a]) abrirAba(a); } catch (_) {}
 
   // ---------- Confirmação ----------
@@ -985,8 +986,104 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
     catch (_) { await confirmar({ titulo: "Lista de pagamento", texto: "Copie o texto abaixo:", botao: "Fechar", campo: { label: "Lista", valor: txt } }); }
   }
 
+  // ---------- Roleta ----------
+  const dataHora = (ts) => new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Bahia" }).replace(",", " às");
+  async function carregarRoleta() {
+    const alvo = $("r-painel");
+    const mes = mesISO();
+    const [rp, rq] = await Promise.all([
+      sb.rpc("roleta_painel", { p_mes: mes }),
+      sb.from("loja_pedidos").select("id, criador_id, origem, descricao, moedas, custo, entregue, entregue_em, criado_em").eq("mes", mes).eq("teste", false).order("criado_em", { ascending: false }),
+    ]);
+    if (rp.error) { alvo.innerHTML = `<div class="alert alert--erro">${esc(rp.error.message)}</div>`; return; }
+    const p = rp.data, cfg = p.config;
+    if (!cfg) { alvo.innerHTML = `<div class="card"><div class="card__body muted">A roleta não está aberta em ${nomeMes(mes)}.</div></div>`; return; }
+    const quem = Object.fromEntries((p.streamers || []).map((s) => [s.criador, s.usuario]));
+    const peds = rq.data || [];
+    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const aberta = cfg.inicio <= hoje;
+    const dm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+    const limite = cfg.limite_raros_total != null ? ` de ${cfg.limite_raros_total}` : "";
+    const pend = peds.filter((x) => !x.entregue), feitos = peds.filter((x) => x.entregue);
+    const item = (x) => `
+      <div class="pag-item" style="grid-template-columns:minmax(0,1fr) auto" data-rped="${x.id}">
+        <div style="min-width:0">
+          <div class="criador-tt">@${esc(quem[x.criador_id] || x.criador_id)}</div>
+          <div><strong>${esc(x.descricao)}</strong></div>
+          <div class="muted" style="font-size:.82rem">${x.origem === "roleta" ? "Prêmio raro da roleta" : "Loja · " + numero(x.moedas) + " moedas"} · ${dataHora(x.criado_em)}${x.entregue && x.entregue_em ? " · entregue em " + dataHora(x.entregue_em) : ""}</div>
+        </div>
+        <strong class="pag-item__valor">${Number(x.custo) > 0 ? moeda(x.custo) : "grátis"}</strong>
+        <div class="tabela__acoes" style="grid-column:1/-1">${x.entregue
+          ? '<button class="btn btn--ghost btn--sm" type="button" data-racao="desfazer">Desfazer</button>'
+          : '<button class="btn btn--primary btn--sm" type="button" data-racao="entregar">Marcar como entregue</button>'}</div>
+      </div>`;
+    const lista = [...(p.streamers || [])].sort((a, b) => Number(b.horas) - Number(a.horas) || a.usuario.localeCompare(b.usuario));
+    alvo.innerHTML = `
+      <div class="card">
+        <div class="card__head">
+          <div>
+            <h2>${cfg.tema === "natal" ? "Roleta de Natal" : "Roleta de " + nomeMes(mes)} <span class="chip ${aberta ? "chip--ok" : ""}">${aberta ? "Aberta" : "Abre em " + dm(cfg.inicio)}</span></h2>
+            <span class="muted">Horas contam a partir de ${dm(cfg.inicio)} · 1 ticket a cada ${cfg.horas_por_ticket} h · até ${moeda(cfg.limite_pagos_streamer)} em itens pagos por streamer</span>
+          </div>
+          <a class="btn btn--primary btn--sm" href="roleta.html">Abrir a roleta (modo teste)</a>
+        </div>
+        ${p.sem_login > 0 ? `<div class="card__body" style="padding-bottom:0"><div class="alert alert--info">${p.sem_login} streamer(s) ativo(s) ainda não têm login na Área do Streamer, então não conseguem usar a roleta. Crie o acesso na aba Streamers.</div></div>` : ""}
+        <div class="numeros" style="padding:1.25rem">
+          <div class="numero-card"><span class="valor-label">Giros no mês</span><strong>${numero(p.giros)}</strong><small>${lista.length} streamer(s) com login</small></div>
+          <div class="numero-card"><span class="valor-label">Prêmios raros</span><strong>${numero(p.raros)}${limite}</strong><small>${cfg.limite_raros_total != null ? "limite do mês para todos" : "no máximo " + cfg.limite_por_premio + " de cada"}</small></div>
+          <div class="numero-card"><span class="valor-label">Gasto da PATOX</span><strong>${moeda(p.gasto)}</strong><small>prêmios raros + Pix + equipamentos</small></div>
+          <div class="numero-card"><span class="valor-label">Para entregar</span><strong style="color:${p.pendentes > 0 ? "var(--error)" : "inherit"}">${numero(p.pendentes)}</strong><small>pedido(s) pendente(s)</small></div>
+        </div>
+      </div>
+
+      <div class="duas-col">
+        <div class="card">
+          <div class="card__head"><h2>Para entregar <span class="chip chip--live">${pend.length}</span></h2></div>
+          <div data-rlista>${pend.length ? pend.map(item).join("") : '<div class="card__body muted">Nenhum pedido pendente.</div>'}</div>
+        </div>
+        <div class="card">
+          <div class="card__head"><h2>Já entregue <span class="chip chip--ok">${feitos.length}</span></h2></div>
+          <div data-rlista>${feitos.length ? feitos.map(item).join("") : '<div class="card__body muted">Nada entregue ainda.</div>'}</div>
+        </div>
+      </div>
+
+      <details class="card">
+        <summary class="card__head" style="cursor:pointer"><h2>Streamers na roleta (${lista.length})</h2><span class="muted">Tickets, moedas e meta de cada um</span></summary>
+        <div style="overflow-x:auto">
+        <table class="tabela">
+          <thead><tr><th>TikTok</th><th>Horas desde ${dm(cfg.inicio)}</th><th>Tickets</th><th>Giros</th><th>Moedas</th><th>Sequência</th><th>Meta do Backstage</th><th>Itens pagos</th><th></th></tr></thead>
+          <tbody>${lista.map((s) => `<tr>
+            <td><span class="criador-tt">@${esc(s.usuario)}</span></td>
+            <td>${horas(s.horas)}</td>
+            <td><strong>${numero(s.tickets)}</strong></td>
+            <td>${numero(s.giros)}</td>
+            <td>${numero(s.moedas)}</td>
+            <td>${numero(s.sequencia)} d</td>
+            <td>${s.meta_ok ? '<span class="chip chip--ok">Bateu</span>' : '<span class="muted">Ainda não</span>'}</td>
+            <td>${moeda(s.gasto_pagos)}</td>
+            <td><a class="btn btn--ghost btn--sm" href="roleta.html?ver=${encodeURIComponent(s.criador)}">Ver como</a></td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+      </details>`;
+  }
+  $("r-painel").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-racao]");
+    if (!b) return;
+    const id = Number(b.closest("[data-rped]").dataset.rped);
+    const entregar = b.dataset.racao === "entregar";
+    b.disabled = true;
+    const { error } = await sb.from("loja_pedidos").update({ entregue: entregar, entregue_em: entregar ? new Date().toISOString() : null }).eq("id", id);
+    if (error) { toast("Não deu para salvar. Tente de novo.", true); b.disabled = false; return; }
+    toast(entregar ? "Marcado como entregue." : "Voltou para a lista de entrega.");
+    carregarRoleta();
+  });
+
   carregarStreamers();
   carregarAulas();
   carregarRanking();
-  try { if (localStorage.getItem("patox-admin-aba") === "fechamento") carregarFechamento(); } catch (_) {}
+  try {
+    const a = localStorage.getItem("patox-admin-aba");
+    if (a === "fechamento") carregarFechamento();
+    if (a === "roleta") carregarRoleta();
+  } catch (_) {}
 })();

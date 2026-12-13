@@ -23,6 +23,7 @@
         <span class="area-brand__sub">Painel da equipe</span>
       </a>
       <span class="area-top__spacer"></span>
+      <a class="area-top__link" href="roleta.html">Ver a roleta</a>
       <a class="area-top__link" href="ranking.html">Ver ranking</a>
       <a class="area-top__link" href="curso.html">Ver as aulas</a>
       <div data-user-menu></div>
@@ -40,6 +41,7 @@
       <button type="button" role="tab" aria-selected="false" aria-controls="tab-aulas" id="t-aulas">Aulas</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="tab-ranking" id="t-ranking">Ranking</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="tab-fechamento" id="t-fechamento">Pagamentos</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="tab-roleta" id="t-roleta">Roleta</button>
     </div>
 
     <!-- STREAMERS -->
@@ -146,6 +148,11 @@
       <div class="mes-cards" id="p-meses" role="group" aria-label="Meses"><div class="muted">Carregando…</div></div>
       <div id="p-mes" style="display:grid;gap:1.5rem"></div>
       <div class="nota"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5M12 7.5v.01"/></svg><div><strong>Como o valor é calculado</strong>A liga vem dos diamantes do mês (tabela “Ligas e premiações”). Se a liga subiu em relação ao mês anterior, paga o valor de “Avançou”; se ficou igual, o de “Manteve”; se caiu, não há premiação. <strong>Se no TikTok o nível “Não foi mantido” naquele mês, também não há premiação.</strong> Exemplo: quem chegou em Chocando e manteve Chocando no mês seguinte recebe o valor de “Manteve” do Chocando (hoje R$ 0). Você pode ajustar qualquer valor em “Editar”.</div></div>
+    </section>
+
+    <!-- ROLETA (pedidos para entregar e situação dos streamers) -->
+    <section id="tab-roleta" role="tabpanel" aria-labelledby="t-roleta" hidden style="display:grid;gap:1.5rem">
+      <div id="r-painel" style="display:grid;gap:1.5rem"><div class="muted">Carregando…</div></div>
     </section>
   </main>
 
