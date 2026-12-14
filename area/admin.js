@@ -1078,12 +1078,12 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
       const bloquear = bq.dataset.bloq === "1";
       const ok = await confirmar(bloquear
         ? { titulo: "Bloquear a roleta?", texto: "Os streamers deixam de ver a aba Roleta e não conseguem girar nem trocar moedas até você liberar de novo.", botao: "Bloquear", perigo: true }
-        : { titulo: "Liberar a roleta para os streamers?", texto: "A aba Roleta aparece para todos os streamers com login e eles já podem girar com os tickets que tiverem.", botao: "Liberar agora" });
+        : { titulo: "Liberar a roleta para os streamers?", texto: "A aba Roleta aparece para todos os streamers com login. Se for a primeira vez no mês, as horas de live passam a contar a partir de hoje.", botao: "Liberar agora" });
       if (!ok) return;
       bq.disabled = true;
-      const { error } = await sb.from("roleta_meses").update({ bloqueada: bloquear }).gte("mes", mesISO());
+      const { data, error } = await sb.rpc("roleta_definir_bloqueio", { p_bloquear: bloquear });
       if (error) { toast("Não deu para salvar. Tente de novo.", true); bq.disabled = false; return; }
-      toast(bloquear ? "Roleta bloqueada para os streamers." : "Roleta liberada para os streamers!");
+      toast(bloquear ? "Roleta bloqueada para os streamers." : data && data.inicio_mudou ? "Roleta liberada! As horas contam a partir de hoje." : "Roleta liberada para os streamers!");
       document.querySelectorAll("[data-nav-roleta]").forEach((l) => { l.hidden = bloquear; });
       carregarRoleta();
       return;

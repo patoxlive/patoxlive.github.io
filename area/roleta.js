@@ -1,7 +1,7 @@
 /* PATOX LIVE — Roleta e loja da Área do Streamer
    O sorteio acontece no servidor (função roleta_girar). Esta página só mostra o resultado. */
 (async function () {
-  const { sb, esc, toast, exigirLogin, montarMenu, numero, moeda, mesISO } = window.PATOX;
+  const { sb, esc, toast, exigirLogin, montarMenu, numero, moeda } = window.PATOX;
   const auth = await exigirLogin();
   if (!auth) return;
   const { perfil, sessao } = auth;
@@ -97,7 +97,7 @@
   ITENS = ri.data || [];
   if (!FATIAS.length) { telaSimples("A roleta está em manutenção", "Volte daqui a pouco."); return; }
   let acc = 0;
-  const grausDia = E.bonus_hoje && E.bonus_hoje.graus;
+  const grausDia = (E.bonus_hoje && E.bonus_hoje.graus) || E.graus_mes;
   for (const s of FATIAS) { const g = Number(grausDia && grausDia[s.id] != null ? grausDia[s.id] : s.graus); s.a0 = acc; acc += g; s.a1 = acc; s.deg = g; s.raro = s.tipo === "raro"; }
   const escala = 360 / acc;
   if (Math.abs(acc - 360) > 0.01) for (const s of FATIAS) { s.a0 *= escala; s.a1 *= escala; s.deg *= escala; }
@@ -113,14 +113,17 @@
   const pt = (a, r) => [C + r * Math.sin(a * Math.PI / 180), C - r * Math.cos(a * Math.PI / 180)];
   const tinta = (cor) => { const c = cor.replace("#", ""); const [r, g, b] = [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16)); return (r * 299 + g * 587 + b * 114) / 1000 > 140 ? "#1D0C30" : "#F6EFD3"; };
   const rotulo = (s) => s.raro ? s.nome.replace(/ sem fio| 18"/g, "") : s.nome;
+  // chance num dia normal do mês (a regra do mês pode mudar a chance padrão da fatia)
+  const chanceNormal = (s) => Number(E.chances_mes && E.chances_mes[s.id] != null ? E.chances_mes[s.id] : s.chance);
+  const trancada = (s) => s.raro && !E.bonus_hoje && chanceNormal(s) === 0;
   function montarRoleta() {
     const fatias = FATIAS.map((s) => {
       const [x0, y0] = pt(s.a0, R), [x1, y1] = pt(s.a1, R), m = (s.a0 + s.a1) / 2, ink = tinta(s.cor);
       const txt = esc(rotulo(s));
-      return `<path d="M${C} ${C}L${x0.toFixed(2)} ${y0.toFixed(2)}A${R} ${R} 0 ${s.deg > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}Z" style="fill:${s.cor};stroke:#1D0C30;stroke-width:1.5"/>` +
+      return `<g${trancada(s) ? ' opacity=".42"' : ""}><path d="M${C} ${C}L${x0.toFixed(2)} ${y0.toFixed(2)}A${R} ${R} 0 ${s.deg > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}Z" style="fill:${s.cor};stroke:#1D0C30;stroke-width:1.5"/>` +
         (m < 180
           ? `<text class="rl-wl${s.raro ? " raro" : ""}" transform="translate(${C} ${C}) rotate(${(m - 90).toFixed(2)})" x="${R - 14}" y="0" text-anchor="end" dominant-baseline="central" style="fill:${ink}">${txt}</text>`
-          : `<text class="rl-wl${s.raro ? " raro" : ""}" transform="translate(${C} ${C}) rotate(${(m + 90).toFixed(2)})" x="${-(R - 14)}" y="0" text-anchor="start" dominant-baseline="central" style="fill:${ink}">${txt}</text>`);
+          : `<text class="rl-wl${s.raro ? " raro" : ""}" transform="translate(${C} ${C}) rotate(${(m + 90).toFixed(2)})" x="${-(R - 14)}" y="0" text-anchor="start" dominant-baseline="central" style="fill:${ink}">${txt}</text>`) + "</g>";
     }).join("");
     const cores = natal ? ["#D7263D", "#2BB061", "#FBD46A"] : ["#E0A21B", "#F6EFD3"];
     let bulbs = "";
@@ -264,8 +267,10 @@
       chip.innerHTML = livres.length ? `${estrela}Prêmios raros em jogo: ${esc(livres.join(", "))}` : `${estrela}Os prêmios raros do mês já saíram. Agora eles valem ${E.moedas_raro_repetido} moedas.`;
       chip.classList.toggle("saiu", !livres.length);
     } else {
+      const bn = bonusInfo(), soNoDia = !!bn && FATIAS.filter((s) => s.raro).every((s) => chanceNormal(s) === 0);
+      const meta = E.raro_so_com_meta ? " Só para quem bateu a meta do Backstage." : "";
       chip.innerHTML = rr > 0
-        ? `${natal ? presente : estrela}${rr === 1 ? "1 prêmio raro" : rr + " prêmios raros"} em jogo ${natal ? "neste Natal" : "neste mês"}. Pode ser seu!`
+        ? `${natal ? presente : estrela}${rr === 1 ? "1 prêmio raro" : rr + " prêmios raros"} em jogo ${soNoDia ? (E.bonus_hoje ? "hoje, só hoje!" : `só no dia ${dataBR(bn.dia)}, no ${esc(bn.nome)}.`) : natal ? "neste Natal." : "neste mês."}${meta}`
         : `${natal ? presente : estrela}O prêmio raro ${natal ? "de Natal" : "do mês"} já saiu. Agora os prêmios raros valem ${E.moedas_raro_repetido} moedas.`;
       chip.classList.toggle("saiu", rr === 0);
     }
@@ -353,7 +358,9 @@
     if (bn) r.push(`Dia ${dataBR(bn.dia)} é ${esc(bn.nome)}. ${esc(bn.descricao || "Chances maiores na roleta.")} Vale para os giros feitos nesse dia, de 0h às 23h59.${E.limite_raros_total != null && !bn.raros_extra ? " O limite de prêmio raro do mês continua valendo." : ""}`);
     r.push("O Backstage do TikTok atualiza 1 dia depois. Por isso a live de hoje vira ticket amanhã.");
     r.push("As missões dão tickets e moedas a mais e se completam sozinhas. Veja no botão Missões.");
-    if (E.limite_raros_total != null) r.push(`Neste mês sai só ${E.limite_raros_total === 1 ? "1 prêmio raro" : E.limite_raros_total + " prêmios raros"} no total (${esc(listaRaros)}) para a ninhada toda. Depois que ${E.limite_raros_total === 1 ? "ele sair" : "eles saírem"}, quem cair num prêmio raro ganha ${E.moedas_raro_repetido} moedas.`);
+    const soNoDia = !!bn && FATIAS.filter((s) => s.raro).every((s) => chanceNormal(s) === 0);
+    const metaTxt = E.raro_so_com_meta && mb ? ` Ele é só para quem bateu a meta do Backstage no mês (${mb.alvo} dias válidos e ${mb.alvo2} horas).` : "";
+    if (E.limite_raros_total != null) r.push(`Neste mês sai só ${E.limite_raros_total === 1 ? "1 prêmio raro" : E.limite_raros_total + " prêmios raros"} no total (${esc(listaRaros)}) para a ninhada toda${soNoDia ? `, e só no dia ${dataBR(bn.dia)} (${esc(bn.nome)})` : ""}.${metaTxt} Quem cair num prêmio raro ${E.raro_so_com_meta ? "sem a meta, ou " : ""}depois que ${E.limite_raros_total === 1 ? "ele saiu" : "eles saíram"}, ganha ${E.moedas_raro_repetido} moedas.`);
     else r.push(`Cada prêmio raro (${esc(listaRaros)}) sai no máximo ${E.limite_por_premio === 1 ? "1 vez" : E.limite_por_premio + " vezes"} por mês. Se já saiu, o giro vira ${E.moedas_raro_repetido} moedas.`);
     if (E.pagos_so_com_meta && mb) r.push(`Pix e equipamentos da loja são só para quem bateu a meta do Backstage no mês (${mb.alvo} dias válidos e ${mb.alvo2} horas).`);
     r.push(`Cada streamer pode trocar até ${moeda(E.limite_pagos)} em Pix e equipamentos por mês.`);
@@ -362,19 +369,21 @@
     $("rl-regras").innerHTML = r.map((t) => `<li><span>${t}</span></li>`).join("");
 
     const ordem = [...FATIAS].sort((a, b) => b.chance - a.chance);
-    const pr = FATIAS.filter((s) => s.raro).reduce((a, s) => a + Number(s.chance), 0);
+    const pr = FATIAS.filter((s) => s.raro).reduce((a, s) => a + chanceNormal(s), 0);
+    const umEm = (p) => p > 0 ? `1 em ${numero(Math.round(1 / p))}` : "—";
+    const celNormal = (s) => s.raro && chanceNormal(s) === 0 && bn ? `só dia ${dataBR(bn.dia)}` : pct(chanceNormal(s));
     const ch = bn && bn.chances;
     if (ch) {
       const cb = (s) => Number(ch[s.id] != null ? ch[s.id] : s.chance);
       const prb = FATIAS.filter((s) => s.raro).reduce((a, s) => a + cb(s), 0);
       const dia = E.bonus_hoje ? "Hoje" : `Dia ${dataBR(bn.dia)}`;
       $("rl-odds").innerHTML = `<thead><tr><th>Fatia</th><th class="n">Dia normal</th><th class="n rl-oddb">${dia}</th></tr></thead><tbody>` +
-        ordem.map((s) => `<tr class="${s.raro ? "raro" : ""}"><td><span class="rl-dot" style="background:${s.cor}"></span>${esc(s.nome)}</td><td class="n">${pct(Number(s.chance))}</td><td class="n rl-oddb">${pct(cb(s))}</td></tr>`).join("") +
-        `<tr class="raro"><td>Algum prêmio raro</td><td class="n">${pct(pr)}<br><small>1 em ${numero(Math.round(1 / pr))}</small></td><td class="n rl-oddb">${pct(prb)}<br><small>1 em ${numero(Math.round(1 / prb))}</small></td></tr></tbody>`;
+        ordem.map((s) => `<tr class="${s.raro ? "raro" : ""}"><td><span class="rl-dot" style="background:${s.cor}"></span>${esc(s.nome)}</td><td class="n">${celNormal(s)}</td><td class="n rl-oddb">${pct(cb(s))}</td></tr>`).join("") +
+        `<tr class="raro"><td>Algum prêmio raro</td><td class="n">${pr > 0 ? `${pct(pr)}<br><small>${umEm(pr)}</small>` : `só dia ${dataBR(bn.dia)}`}</td><td class="n rl-oddb">${pct(prb)}<br><small>${umEm(prb)}</small></td></tr></tbody>`;
     } else {
       $("rl-odds").innerHTML = `<thead><tr><th>Fatia</th><th class="n">Chance</th><th class="n">Sai em média</th></tr></thead><tbody>` +
-        ordem.map((s) => `<tr class="${s.raro ? "raro" : ""}"><td><span class="rl-dot" style="background:${s.cor}"></span>${esc(s.nome)}</td><td class="n">${pct(Number(s.chance))}</td><td class="n">1 em ${numero(Math.round(1 / s.chance))}</td></tr>`).join("") +
-        `<tr class="raro"><td>Algum prêmio raro</td><td class="n">${pct(pr)}</td><td class="n">1 em ${numero(Math.round(1 / pr))}</td></tr></tbody>`;
+        ordem.map((s) => `<tr class="${s.raro ? "raro" : ""}"><td><span class="rl-dot" style="background:${s.cor}"></span>${esc(s.nome)}</td><td class="n">${pct(chanceNormal(s))}</td><td class="n">${umEm(chanceNormal(s))}</td></tr>`).join("") +
+        `<tr class="raro"><td>Algum prêmio raro</td><td class="n">${pct(pr)}</td><td class="n">${umEm(pr)}</td></tr></tbody>`;
     }
   }
 
@@ -485,9 +494,11 @@
       E.moedas = Number(E.moedas) + Number(g.moedas);
       if (g.convertido) {
         nivel = "grande";
-        const porque = E.limite_raros_total != null ? `o prêmio raro ${natal ? "de Natal" : "do mês"} já saiu` : `o ${s.nome} deste mês já foi sorteado`;
-        pop = ["moeda", g.moedas, "Parabéns!", `Você ganhou ${numero(g.moedas)} moedas`, `Caiu no ${s.nome}, mas ${porque}. Então este giro virou ${numero(g.moedas)} moedas.` + teste];
-        setResult(`Caiu no ${s.nome}, que já saiu este mês: virou +${numero(g.moedas)} moedas.`);
+        const semMeta = g.motivo === "sem_meta";
+        const porque = semMeta ? "o prêmio raro é só para quem bateu a meta do Backstage no mês"
+          : E.limite_raros_total != null ? `o prêmio raro ${natal ? "de Natal" : "do mês"} já saiu` : `o ${s.nome} deste mês já foi sorteado`;
+        pop = ["moeda", g.moedas, "Parabéns!", `Você ganhou ${numero(g.moedas)} moedas`, `Caiu no ${s.nome}, mas ${porque}. Então este giro virou ${numero(g.moedas)} moedas.${semMeta ? " Bata a meta para concorrer!" : ""}` + teste];
+        setResult(`Caiu no ${s.nome}, mas ${porque}: virou +${numero(g.moedas)} moedas.`);
       } else {
         nivel = g.moedas >= 100 ? "grande" : g.moedas >= 20 ? "medio" : "pequeno";
         pop = ["moeda", g.moedas, natal ? "Feliz Natal!" : "Parabéns!", `Você ganhou ${numero(g.moedas)} moedas`, `Agora você tem ${numero(E.moedas)} moedas para trocar na loja.` + teste];
@@ -623,13 +634,14 @@
     const ok = await confirmarAcao(
       bloquear ? "Bloquear a roleta?" : "Liberar a roleta para os streamers?",
       bloquear ? "A aba Roleta some do menu de todo mundo e os streamers não conseguem girar nem trocar moedas até você liberar de novo. Você continua podendo testar por aqui."
-               : "A aba Roleta aparece no menu de todos os streamers com login e eles já podem girar com os tickets que tiverem.",
+               : "A aba Roleta aparece no menu de todos os streamers com login. Se for a primeira vez no mês, as horas de live passam a contar a partir de hoje.",
       bloquear ? "Bloquear" : "Liberar agora");
     if (!ok) return;
     btn.disabled = true;
-    const { error } = await sb.from("roleta_meses").update({ bloqueada: bloquear }).gte("mes", mesISO());
+    const { data, error } = await sb.rpc("roleta_definir_bloqueio", { p_bloquear: bloquear });
     if (error) { btn.disabled = false; toast("Não deu para salvar. Tente de novo.", true); return; }
-    toast(bloquear ? "Roleta bloqueada. A aba sumiu do menu." : "Roleta liberada para os streamers!");
+    toast(bloquear ? "Roleta bloqueada. A aba sumiu do menu." : data && data.inicio_mudou ? "Roleta liberada! As horas contam a partir de hoje." : "Roleta liberada para os streamers!");
+    if (data && data.inicio_mudou) location.reload();
     document.querySelectorAll("[data-nav-roleta]").forEach((l) => { l.hidden = bloquear; });
     await atualizar();
   }
