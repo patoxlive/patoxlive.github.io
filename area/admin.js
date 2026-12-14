@@ -991,14 +991,16 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
   async function carregarRoleta() {
     const alvo = $("r-painel");
     const mes = mesISO();
-    const [rp, rq] = await Promise.all([
+    const [rp, rq, rb] = await Promise.all([
       sb.rpc("roleta_painel", { p_mes: mes }),
+      sb.from("roleta_bonus").select("dia, nome").gte("dia", mes).lt("dia", mesISO(1)).order("dia"),
       sb.from("loja_pedidos").select("id, criador_id, origem, descricao, moedas, custo, entregue, entregue_em, criado_em").eq("mes", mes).eq("teste", false).order("criado_em", { ascending: false }),
     ]);
     if (rp.error) { alvo.innerHTML = `<div class="alert alert--erro">${esc(rp.error.message)}</div>`; return; }
     const p = rp.data, cfg = p.config;
     if (!cfg) { alvo.innerHTML = `<div class="card"><div class="card__body muted">A roleta não está aberta em ${nomeMes(mes)}.</div></div>`; return; }
     const quem = Object.fromEntries((p.streamers || []).map((s) => [s.criador, s.usuario]));
+    const bonus = (rb && rb.data) || [];
     const peds = rq.data || [];
     const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
     const aberta = cfg.inicio <= hoje;
@@ -1023,7 +1025,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
         <div class="card__head">
           <div>
             <h2>${cfg.tema === "natal" ? "Roleta de Natal" : "Roleta de " + nomeMes(mes)} <span class="chip ${cfg.bloqueada ? "chip--live" : aberta ? "chip--ok" : ""}">${cfg.bloqueada ? "Bloqueada para os streamers" : aberta ? "Aberta" : "Abre em " + dm(cfg.inicio)}</span></h2>
-            <span class="muted">Horas contam a partir de ${dm(cfg.inicio)} · 1 ticket a cada ${cfg.horas_por_ticket} h · até ${moeda(cfg.limite_pagos_streamer)} em itens pagos por streamer</span>
+            <span class="muted">Horas contam a partir de ${dm(cfg.inicio)} · 1 ticket a cada ${Number(cfg.horas_por_ticket) === 1 ? "hora" : cfg.horas_por_ticket + " h"} de live${cfg.max_tickets_dia ? " (até " + cfg.max_tickets_dia + " por dia)" : ""} · até ${moeda(cfg.limite_pagos_streamer)} em itens pagos por streamer${bonus.length ? " · " + bonus.map((b) => "dia " + dm(b.dia) + ": " + esc(b.nome)).join(", ") : ""}</span>
           </div>
           <div class="tabela__acoes">
             <a class="btn btn--ghost btn--sm" href="roleta.html">Abrir a roleta (modo teste)</a>

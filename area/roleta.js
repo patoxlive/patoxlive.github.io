@@ -23,7 +23,7 @@
   try { som = localStorage.getItem("patox-roleta-som") !== "0"; } catch (_) {}
 
   const ERROS = {
-    sem_tickets: "Você está sem tickets. Faça live: a cada 2 horas você ganha 1 ticket (ele chega no dia seguinte).",
+    sem_tickets: "Você está sem tickets. Faça live para ganhar mais: eles chegam no dia seguinte, quando o Backstage atualiza.",
     ainda_nao_comecou: "A roleta ainda não abriu. Volte no dia do lançamento.",
     roleta_bloqueada: "A roleta ainda está fechada. A equipe da PATOX avisa quando abrir.",
     roleta_fechada: "A roleta não está aberta neste mês.",
@@ -97,12 +97,14 @@
   ITENS = ri.data || [];
   if (!FATIAS.length) { telaSimples("A roleta está em manutenção", "Volte daqui a pouco."); return; }
   let acc = 0;
-  for (const s of FATIAS) { s.a0 = acc; acc += Number(s.graus); s.a1 = acc; s.deg = Number(s.graus); s.raro = s.tipo === "raro"; }
+  const grausDia = E.bonus_hoje && E.bonus_hoje.graus;
+  for (const s of FATIAS) { const g = Number(grausDia && grausDia[s.id] != null ? grausDia[s.id] : s.graus); s.a0 = acc; acc += g; s.a1 = acc; s.deg = g; s.raro = s.tipo === "raro"; }
   const escala = 360 / acc;
   if (Math.abs(acc - 360) > 0.01) for (const s of FATIAS) { s.a0 *= escala; s.a1 *= escala; s.deg *= escala; }
 
   natal = E.tema === "natal";
   document.body.classList.toggle("rl-natal", natal);
+  document.body.classList.toggle("rl-sorte", !!E.bonus_hoje);
   const rl = $("rl");
   app.replaceChildren(rl);
   rl.hidden = false;
@@ -217,19 +219,41 @@
     r.className = "rl-result" + (tipo ? " " + tipo : "");
     r.textContent = txt;
   }
+  const porHora = () => {
+    const h = Number(E.horas_por_ticket || 2);
+    const base = h === 1 ? "1 ticket a cada hora de live" : `1 ticket a cada ${numero(h)} horas de live`;
+    return E.max_tickets_dia ? `${base} (até ${E.max_tickets_dia} por dia)` : base;
+  };
   function resultadoPadrao() {
     if (verComo) return "Você está só olhando. Girar e trocar ficam desligados aqui.";
     if (!aberta()) return `A roleta abre ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}. As horas de live a partir desse dia viram tickets.`;
-    if (E.tickets < 1) return `Faça live: a cada ${E.horas_por_ticket} horas você ganha 1 ticket. Ele chega no dia seguinte, quando o Backstage atualiza.`;
+    if (E.tickets < 1) return `Faça live para ganhar tickets: ${porHora()}. Eles chegam no dia seguinte, quando o Backstage atualiza.`;
     return "Aperte Girar para usar um ticket.";
+  }
+
+  const bonusInfo = () => E.bonus_hoje || E.bonus_proximo || null;
+  function renderBonus() {
+    const el = $("rl-bonus"), bn = bonusInfo();
+    if (!el) return;
+    if (!bn) { el.hidden = true; return; }
+    const hoje = !!E.bonus_hoje;
+    const [y, m, d] = String(E.hoje || "").split("-").map(Number), [by, bm, bd] = bn.dia.split("-").map(Number);
+    const faltam = y ? Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(y, m - 1, d)) / 864e5) : null;
+    const raroSaiu = rarosRestantes() === 0 && !bn.raros_extra;
+    const icone = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#1D0C30"/><path d="M20 6l3.6 7.6 8.3 1-6.1 5.7 1.6 8.2L20 24.4l-7.4 4.1 1.6-8.2-6.1-5.7 8.3-1z" fill="#FBD46A"/></svg>`;
+    el.className = "rl-bonus" + (hoje ? " hoje" : "");
+    el.innerHTML = `${icone}<div><b>${hoje ? `Hoje é dia de ${esc(bn.nome)}!` : `Dia ${dataBR(bn.dia)} tem ${esc(bn.nome)}${faltam === 1 ? " (é amanhã!)" : faltam > 1 ? ` (faltam ${faltam} dias)` : ""}`}</b>` +
+      `<span>${esc(bn.descricao || "Chances maiores na roleta.")}${raroSaiu ? ` O prêmio raro ${natal ? "de Natal" : "do mês"} já saiu, então quem cair nele ganha ${E.moedas_raro_repetido} moedas.` : ""} ${hoje ? "Vale até 23h59 de hoje." : "Guarde seus tickets para girar nesse dia!"}</span></div>`;
+    el.hidden = false;
   }
 
   function renderTopo() {
     $("rl-kicker").textContent = natal ? `Especial de Natal · até 31/12` : `Roleta de ${E.mes ? new Date(E.mes + "T12:00:00").toLocaleDateString("pt-BR", { month: "long" }) : ""}`;
     $("rl-titulo").textContent = natal ? "Roleta de Natal PATOX" : "Roleta PATOX";
     $("rl-sub").textContent = natal
-      ? `Cada ${E.horas_por_ticket} horas de live desde ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}, viram 1 ticket. As missões dão mais. Tudo zera no dia 1º de ${proxMes()}.`
-      : `1 ticket a cada ${E.horas_por_ticket} horas de live, mais os das missões. Tudo zera no dia 1º de ${proxMes()}.`;
+      ? `Ganhe ${porHora()}, contando desde ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}. As missões dão mais. Tudo zera no dia 1º de ${proxMes()}.`
+      : `Ganhe ${porHora()}, mais os das missões. Tudo zera no dia 1º de ${proxMes()}.`;
+    renderBonus();
 
     const rr = rarosRestantes(), chip = $("rl-raro");
     const presente = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2" fill="#D7263D"/><rect x="2" y="6" width="20" height="5" rx="1.5" fill="#E5384F"/><rect x="10.5" y="6" width="3" height="15" fill="#FBD46A"/><path d="M12 6C9 1 5 3 7.5 6M12 6c3-5 7-3 4.5 0" stroke="#FBD46A" stroke-width="2" fill="none"/></svg>`;
@@ -254,7 +278,8 @@
     else if (!E.liberada) info.innerHTML = `As horas contam a partir de <b>${dataBR(E.inicio)}</b>. Os tickets aparecem no dia seguinte à live.`;
     else {
       const dados = E.ultima_data ? `Dados do Backstage até ${dataBR(E.ultima_data)}.` : "Ainda não chegaram dados novos do Backstage. Eles chegam 1 dia depois da live.";
-      info.innerHTML = `<b>${numero(E.tickets_horas)}</b> de horas + <b>${numero(E.tickets_missoes)}</b> de missões − <b>${numero(E.giros)}</b> usados. Faltam <b>${horas(E.horas_proximo)}</b> de live para o próximo. ${dados}`;
+      const teto = E.teto_ultimo_dia && E.ultima_data ? ` No dia ${dataBR(E.ultima_data)} você bateu o limite de ${E.max_tickets_dia} tickets do dia. Parabéns pela live!` : "";
+      info.innerHTML = `<b>${numero(E.tickets_horas)}</b> de horas + <b>${numero(E.tickets_missoes)}</b> de missões − <b>${numero(E.giros)}</b> usados. Faltam <b>${horas(E.horas_proximo)}</b> de live para o próximo. ${dados}${teto}`;
     }
 
     const valor = Number(E.valor_moeda || 0.1);
@@ -322,8 +347,10 @@
     const listaRaros = raros.length > 1 ? raros.slice(0, -1).join(", ") + " ou " + raros[raros.length - 1] : raros.join("");
     const r = [];
     r.push(natal
-      ? `As horas de live a partir de ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}, viram tickets: 1 ticket a cada ${E.horas_por_ticket} horas. As horas de antes não contam.`
-      : `As horas de live do mês viram tickets: 1 ticket a cada ${E.horas_por_ticket} horas.`);
+      ? `As horas de live a partir de ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}, viram tickets: ${porHora()}. As horas de antes não contam.`
+      : `As horas de live do mês viram tickets: ${porHora()}.`);
+    const bn = bonusInfo();
+    if (bn) r.push(`Dia ${dataBR(bn.dia)} é ${esc(bn.nome)}. ${esc(bn.descricao || "Chances maiores na roleta.")} Vale para os giros feitos nesse dia, de 0h às 23h59.${E.limite_raros_total != null && !bn.raros_extra ? " O limite de prêmio raro do mês continua valendo." : ""}`);
     r.push("O Backstage do TikTok atualiza 1 dia depois. Por isso a live de hoje vira ticket amanhã.");
     r.push("As missões dão tickets e moedas a mais e se completam sozinhas. Veja no botão Missões.");
     if (E.limite_raros_total != null) r.push(`Neste mês sai só ${E.limite_raros_total === 1 ? "1 prêmio raro" : E.limite_raros_total + " prêmios raros"} no total (${esc(listaRaros)}) para a ninhada toda. Depois que ${E.limite_raros_total === 1 ? "ele sair" : "eles saírem"}, quem cair num prêmio raro ganha ${E.moedas_raro_repetido} moedas.`);
@@ -334,9 +361,21 @@
     r.push("Prêmios e trocas são entregues pela equipe da PATOX, que fala com você para combinar.");
     $("rl-regras").innerHTML = r.map((t) => `<li><span>${t}</span></li>`).join("");
 
-    const linhas = [...FATIAS].sort((a, b) => b.chance - a.chance).map((s) => `<tr class="${s.raro ? "raro" : ""}"><td><span class="rl-dot" style="background:${s.cor}"></span>${esc(s.nome)}</td><td class="n">${pct(Number(s.chance))}</td><td class="n">1 em ${numero(Math.round(1 / s.chance))}</td></tr>`).join("");
+    const ordem = [...FATIAS].sort((a, b) => b.chance - a.chance);
     const pr = FATIAS.filter((s) => s.raro).reduce((a, s) => a + Number(s.chance), 0);
-    $("rl-odds").innerHTML = `<thead><tr><th>Fatia</th><th class="n">Chance</th><th class="n">Sai em média</th></tr></thead><tbody>${linhas}<tr class="raro"><td>Algum prêmio raro</td><td class="n">${pct(pr)}</td><td class="n">1 em ${numero(Math.round(1 / pr))}</td></tr></tbody>`;
+    const ch = bn && bn.chances;
+    if (ch) {
+      const cb = (s) => Number(ch[s.id] != null ? ch[s.id] : s.chance);
+      const prb = FATIAS.filter((s) => s.raro).reduce((a, s) => a + cb(s), 0);
+      const dia = E.bonus_hoje ? "Hoje" : `Dia ${dataBR(bn.dia)}`;
+      $("rl-odds").innerHTML = `<thead><tr><th>Fatia</th><th class="n">Dia normal</th><th class="n rl-oddb">${dia}</th></tr></thead><tbody>` +
+        ordem.map((s) => `<tr class="${s.raro ? "raro" : ""}"><td><span class="rl-dot" style="background:${s.cor}"></span>${esc(s.nome)}</td><td class="n">${pct(Number(s.chance))}</td><td class="n rl-oddb">${pct(cb(s))}</td></tr>`).join("") +
+        `<tr class="raro"><td>Algum prêmio raro</td><td class="n">${pct(pr)}<br><small>1 em ${numero(Math.round(1 / pr))}</small></td><td class="n rl-oddb">${pct(prb)}<br><small>1 em ${numero(Math.round(1 / prb))}</small></td></tr></tbody>`;
+    } else {
+      $("rl-odds").innerHTML = `<thead><tr><th>Fatia</th><th class="n">Chance</th><th class="n">Sai em média</th></tr></thead><tbody>` +
+        ordem.map((s) => `<tr class="${s.raro ? "raro" : ""}"><td><span class="rl-dot" style="background:${s.cor}"></span>${esc(s.nome)}</td><td class="n">${pct(Number(s.chance))}</td><td class="n">1 em ${numero(Math.round(1 / s.chance))}</td></tr>`).join("") +
+        `<tr class="raro"><td>Algum prêmio raro</td><td class="n">${pct(pr)}</td><td class="n">1 em ${numero(Math.round(1 / pr))}</td></tr></tbody>`;
+    }
   }
 
   // ---------- missões ----------
