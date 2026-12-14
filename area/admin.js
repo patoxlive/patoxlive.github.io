@@ -979,7 +979,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
     const lista = d.linhas.filter((r) => r.valor > 0);
     const linha = (r) => `@${r.cr.usuario} · ${r.s.liga.nome} (${r.s.tipo === "avancou" ? "avançou" : r.s.tipo === "manteve" ? "manteve" : "caiu"}) · ${moeda(r.valor)}`;
     const falta = lista.filter((r) => !r.pago), pagos = lista.filter((r) => r.pago);
-    const txt = `Premiações PATOX LIVE · diamantes de ${nomeMes(X, true)} (pagamento em ${nomeMes(mesISO(1, X))})\n` +
+    const txt = `Premiações PATOX LIVE · diamantes de ${nomeMes(X, true)} (pagamento até o dia 10 de ${nomeMes(mesISO(1, X))})\n` +
       (lista.length ? (falta.length ? `\n⏳ Falta pagar:\n${falta.map(linha).join("\n")}\n` : "") + (pagos.length ? `\n✅ Já pago:\n${pagos.map(linha).join("\n")}\n` : "") : "\nNinguém com premiação neste mês.\n") +
       `\nTotal: ${moeda(d.total)} · Pago: ${moeda(d.pago)} · Falta: ${moeda(d.total - d.pago)}`;
     try { await navigator.clipboard.writeText(txt); toast("Lista copiada! É só colar."); }

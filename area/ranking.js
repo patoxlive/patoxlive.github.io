@@ -98,7 +98,7 @@
         <div class="premio">
           <div class="premio__label">Premiação do mês</div>
           <div class="premio__valor">${moeda(valorMes)}</div>
-          <div class="premio__obs">${pg1 && valorMes !== sit.premio ? (pg1.obs ? esc(pg1.obs) : "Valor definido pela equipe PATOX.") : obs}${pg1?.pago && valorMes > 0 ? `<br><strong style="color:#7BE0A6">✓ Pago em ${new Date(pg1.pago_em).toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}</strong>` : ""}</div>
+          <div class="premio__obs">${pg1 && valorMes !== sit.premio ? (pg1.obs ? esc(pg1.obs) : "Valor definido pela equipe PATOX.") : obs}${pg1?.pago && valorMes > 0 ? `<br><strong style="color:#7BE0A6">✓ Pago em ${new Date(pg1.pago_em).toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })}</strong>` : valorMes > 0 ? `<br>Pagamento até o dia 10 de ${nomeMes(M0)}.` : ""}</div>
         </div>
       </section>`;
 
@@ -193,7 +193,7 @@
         </ul>
       </div>
 
-      <div class="nota">${ICO_CAL}<div><strong>Como funciona</strong>Os números vêm do painel da agência no TikTok e são atualizados todos os dias pela equipe PATOX. Sua liga muda no início de cada mês, com base nos diamantes do mês anterior. Subiu de liga? Você recebe o valor de “Avançou”. Ficou na mesma? Recebe o valor de “Manteve”. Para receber, você também precisa subir ou manter o seu nível no TikTok naquele mês.</div></div>
+      <div class="nota">${ICO_CAL}<div><strong>Como funciona</strong>Os números vêm do painel da agência no TikTok e são atualizados todos os dias pela equipe PATOX. Sua liga muda no início de cada mês, com base nos diamantes do mês anterior. Subiu de liga? Você recebe o valor de “Avançou”. Ficou na mesma? Recebe o valor de “Manteve”. Para receber, você também precisa subir ou manter o seu nível no TikTok naquele mês. A premiação é paga até o dia 10 do mês seguinte, porque o TikTok só libera o pagamento das agências a partir do dia 5.</div></div>
       ${cfg.aviso_ranking ? `<div class="nota nota--alerta">${ICO_ALERTA}<div><strong>Aviso importante</strong>${esc(cfg.aviso_ranking)}</div></div>` : ""}
     </div>`;
 

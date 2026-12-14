@@ -317,7 +317,7 @@
   const TAGS = { gratis: "Grátis", pix: "Pix", equipamento: "Equipamento" };
   function renderLoja() {
     $("rl-loja-t").textContent = natal ? "Loja de Natal" : "Loja do mês";
-    $("rl-loja-sub").textContent = `1 moeda vale ${moeda(E.valor_moeda || 0.1)}. A live oficial não tem limite. Pix e equipamentos têm estoque do mês para a ninhada toda: quem trocar primeiro leva. O estoque volta no dia 1.`;
+    $("rl-loja-sub").textContent = `1 moeda vale ${moeda(E.valor_moeda || 0.1)}. A live oficial não tem limite. Pix e equipamentos têm estoque do mês para a ninhada toda: quem trocar primeiro leva. O estoque volta no dia 1. Pix e equipamentos são entregues até o dia 10 de ${proxMes()}.`;
     const mb = metaBase();
     const info = [];
     if (modoTeste()) info.push(`<div>Modo teste: a loja não olha meta, limite nem estoque, e as trocas não viram pedido de verdade.</div>`);
@@ -358,7 +358,7 @@
     if (E.pagos_so_com_meta && mb) r.push(`Pix e equipamentos da loja são só para quem bateu a meta do Backstage no mês (${mb.alvo} dias válidos e ${mb.alvo2} horas).`);
     r.push(`Cada streamer pode trocar até ${moeda(E.limite_pagos)} em Pix e equipamentos por mês.`);
     r.push("Tudo zera no dia 1: tickets, moedas, missões e estoque da loja. Use suas moedas antes da virada!");
-    r.push("Prêmios e trocas são entregues pela equipe da PATOX, que fala com você para combinar.");
+    r.push(`Prêmios raros, Pix e equipamentos são entregues até o dia 10 do mês seguinte (dia 10 de ${proxMes()}), igual às premiações do ranking. É que o TikTok só libera o pagamento das agências a partir do dia 5. A live oficial a equipe combina o dia com você.`);
     $("rl-regras").innerHTML = r.map((t) => `<li><span>${t}</span></li>`).join("");
 
     const ordem = [...FATIAS].sort((a, b) => b.chance - a.chance);
@@ -474,7 +474,7 @@
     let nivel, pop;
     if (g.raro && !g.convertido) {
       nivel = "ouro";
-      pop = [s.id, 0, natal ? "Prêmio raro de Natal!" : "Prêmio raro!", `Você ganhou um ${s.nome}`, "A equipe da PATOX vai falar com você para combinar a entrega." + teste];
+      pop = [s.id, 0, natal ? "Prêmio raro de Natal!" : "Prêmio raro!", `Você ganhou um ${s.nome}`, `A entrega é até o dia 10 de ${proxMes()}. A equipe da PATOX fala com você para combinar.` + teste];
       setResult(`Prêmio raro! Você ganhou: ${s.nome}`, "win");
     } else {
       E.moedas = Number(E.moedas) + Number(g.moedas);
@@ -600,7 +600,7 @@
   function confirmarTroca(it) {
     const dlg = $("rl-confirma");
     $("rl-c-t").textContent = `Trocar por ${it.nome}?`;
-    $("rl-c-p").textContent = `Você vai usar ${numero(it.moedas)} das suas ${numero(E.moedas)} moedas.` + (modoTeste() ? " (Modo teste.)" : " A equipe da PATOX recebe o pedido e fala com você para entregar.");
+    $("rl-c-p").textContent = `Você vai usar ${numero(it.moedas)} das suas ${numero(E.moedas)} moedas.` + (modoTeste() ? " (Modo teste.)" : it.tipo === "gratis" ? " A equipe da PATOX fala com você para combinar o dia." : ` A entrega é até o dia 10 de ${proxMes()}.`);
     dlg.returnValue = "";
     dlg.showModal();
     return new Promise((ok) => dlg.addEventListener("close", () => ok(dlg.returnValue === "sim"), { once: true }));
@@ -615,7 +615,7 @@
     if (error) {
       st.style.color = "var(--error)"; st.textContent = erroTexto(error);
     } else {
-      st.style.color = ""; st.textContent = `Pronto! Você trocou ${numero(it.moedas)} moedas por: ${it.nome}. ${modoTeste() ? "(Modo teste.)" : "A equipe da PATOX vai falar com você."}`;
+      st.style.color = ""; st.textContent = `Pronto! Você trocou ${numero(it.moedas)} moedas por: ${it.nome}. ${modoTeste() ? "(Modo teste.)" : it.tipo === "gratis" ? "A equipe da PATOX vai falar com você para combinar o dia." : `A entrega é até o dia 10 de ${proxMes()}.`}`;
       toast("Troca feita! O pedido foi para a equipe.");
       if (som) { prepararSom(); setTimeout(() => quack(0, 1.05), 150); }
     }
