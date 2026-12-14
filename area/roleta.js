@@ -1,7 +1,7 @@
 /* PATOX LIVE — Roleta e loja da Área do Streamer
    O sorteio acontece no servidor (função roleta_girar). Esta página só mostra o resultado. */
 (async function () {
-  const { sb, esc, toast, exigirLogin, montarMenu, numero, moeda } = window.PATOX;
+  const { sb, esc, toast, exigirLogin, montarMenu, numero, moeda, mesISO } = window.PATOX;
   const auth = await exigirLogin();
   if (!auth) return;
   const { perfil, sessao } = auth;
@@ -427,9 +427,14 @@
   function renderAviso() {
     const a = $("rl-aviso");
     if (verComo) { a.className = "rl-aviso"; a.textContent = `Você está vendo a roleta como @${E.usuario || verComo}. Girar e trocar ficam desligados aqui.`; a.hidden = false; return; }
-    if (modoTeste()) {
+    if (E.admin) {
+      const situ = E.bloqueada
+        ? "Roleta <b>bloqueada</b>: os streamers não veem a aba Roleta."
+        : E.liberada ? "Roleta <b>liberada</b> para os streamers."
+        : `Roleta liberada, mas os streamers só conseguem girar a partir de ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}.`;
       a.className = "rl-aviso is-teste";
-      a.textContent = "Modo teste da equipe: seus giros e trocas não contam para ninguém e não aparecem no mural." + (E.bloqueada ? " A roleta está bloqueada para os streamers. Para liberar, use o Painel da PATOX, aba Roleta." : E.liberada ? "" : ` Os streamers só conseguem girar a partir de ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}.`);
+      a.innerHTML = `<span>${modoTeste() ? "Modo teste da equipe: seus giros e trocas não contam para ninguém. " : ""}${situ}</span>` +
+        `<button type="button" id="rl-bloq" class="${E.bloqueada ? "liberar" : ""}">${E.bloqueada ? "Liberar para os streamers" : "Bloquear a roleta"}</button>`;
       a.hidden = false; return;
     }
     a.hidden = true;
@@ -597,13 +602,36 @@
   }
 
   // ---------- loja ----------
-  function confirmarTroca(it) {
+  function confirmarAcao(titulo, texto, botao) {
     const dlg = $("rl-confirma");
-    $("rl-c-t").textContent = `Trocar por ${it.nome}?`;
-    $("rl-c-p").textContent = `Você vai usar ${numero(it.moedas)} das suas ${numero(E.moedas)} moedas.` + (modoTeste() ? " (Modo teste.)" : it.tipo === "gratis" ? " A equipe da PATOX fala com você para combinar o dia." : ` A entrega é até o dia 10 de ${proxMes()}.`);
+    $("rl-c-t").textContent = titulo;
+    $("rl-c-p").textContent = texto;
+    $("rl-c-ok").textContent = botao;
     dlg.returnValue = "";
     dlg.showModal();
     return new Promise((ok) => dlg.addEventListener("close", () => ok(dlg.returnValue === "sim"), { once: true }));
+  }
+  function confirmarTroca(it) {
+    return confirmarAcao(`Trocar por ${it.nome}?`,
+      `Você vai usar ${numero(it.moedas)} das suas ${numero(E.moedas)} moedas.` + (modoTeste() ? " (Modo teste.)" : it.tipo === "gratis" ? " A equipe da PATOX fala com você para combinar o dia." : ` A entrega é até o dia 10 de ${proxMes()}.`),
+      "Trocar");
+  }
+
+  // ---------- bloquear / liberar (só a equipe) ----------
+  async function alternarBloqueio(btn) {
+    const bloquear = !E.bloqueada;
+    const ok = await confirmarAcao(
+      bloquear ? "Bloquear a roleta?" : "Liberar a roleta para os streamers?",
+      bloquear ? "A aba Roleta some do menu de todo mundo e os streamers não conseguem girar nem trocar moedas até você liberar de novo. Você continua podendo testar por aqui."
+               : "A aba Roleta aparece no menu de todos os streamers com login e eles já podem girar com os tickets que tiverem.",
+      bloquear ? "Bloquear" : "Liberar agora");
+    if (!ok) return;
+    btn.disabled = true;
+    const { error } = await sb.from("roleta_meses").update({ bloqueada: bloquear }).gte("mes", mesISO());
+    if (error) { btn.disabled = false; toast("Não deu para salvar. Tente de novo.", true); return; }
+    toast(bloquear ? "Roleta bloqueada. A aba sumiu do menu." : "Roleta liberada para os streamers!");
+    document.querySelectorAll("[data-nav-roleta]").forEach((l) => { l.hidden = bloquear; });
+    await atualizar();
   }
   async function trocar(id, btn) {
     const it = ITENS.find((x) => x.id === id);
@@ -634,6 +662,7 @@
   render();
 
   $("rl-spin").addEventListener("click", girar);
+  $("rl-aviso").addEventListener("click", (e) => { const b = e.target.closest("#rl-bloq"); if (b && !b.disabled) alternarBloqueio(b); });
   $("rl-som").addEventListener("click", () => {
     som = !som;
     try { localStorage.setItem("patox-roleta-som", som ? "1" : "0"); } catch (_) {}

@@ -16,7 +16,11 @@
 @keyframes rl-twinkle { from { opacity: 1; } to { opacity: .35; } }
 
 .rl-aviso { background: var(--lilac-100); color: var(--purple-600); font-weight: 600; font-size: 0.95rem; padding: 0.7rem var(--gutter); text-align: center; }
-.rl-aviso.is-teste { background: #FFF3C4; color: #5C3B00; }
+.rl-aviso.is-teste { background: #FFF3C4; color: #5C3B00; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; }
+.rl-aviso b { font-weight: 800; }
+.rl-aviso button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--night); color: #fff; font: 700 0.9rem var(--font-body); cursor: pointer; }
+.rl-aviso button.liberar { background: #17804A; }
+.rl-aviso button:disabled { opacity: .6; cursor: wait; }
 
 /* ---------- jogo ---------- */
 .rl-game { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); align-items: center; }

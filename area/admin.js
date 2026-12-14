@@ -1084,6 +1084,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
       const { error } = await sb.from("roleta_meses").update({ bloqueada: bloquear }).gte("mes", mesISO());
       if (error) { toast("Não deu para salvar. Tente de novo.", true); bq.disabled = false; return; }
       toast(bloquear ? "Roleta bloqueada para os streamers." : "Roleta liberada para os streamers!");
+      document.querySelectorAll("[data-nav-roleta]").forEach((l) => { l.hidden = bloquear; });
       carregarRoleta();
       return;
     }
