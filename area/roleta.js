@@ -322,7 +322,7 @@
   const TAGS = { gratis: "Grátis", pix: "Pix", equipamento: "Equipamento" };
   function renderLoja() {
     $("rl-loja-t").textContent = natal ? "Loja de Natal" : "Loja do mês";
-    $("rl-loja-sub").textContent = `1 moeda vale ${moeda(E.valor_moeda || 0.1)}. A live oficial não tem limite. Pix e equipamentos têm estoque do mês para a ninhada toda: quem trocar primeiro leva. O estoque volta no dia 1. Pix e equipamentos são entregues até o dia 10 de ${proxMes()}.`;
+    $("rl-loja-sub").textContent = `1 moeda vale ${moeda(E.valor_moeda || 0.1)}. A batalha oficial não tem limite. Pix e equipamentos têm estoque do mês para a ninhada toda: quem trocar primeiro leva. O estoque volta no dia 1. Pix e equipamentos são entregues até o dia 10 de ${proxMes()}.`;
     const mb = metaBase();
     const info = [];
     if (modoTeste()) info.push(`<div>Modo teste: a loja não olha meta, limite nem estoque, e as trocas não viram pedido de verdade.</div>`);
@@ -332,6 +332,11 @@
     }
     $("rl-lojainfo").innerHTML = info.join("");
 
+    const temBatalha = ITENS.some((it) => it.id === "live");
+    $("rl-explica").hidden = !temBatalha;
+    if (temBatalha) $("rl-explica").innerHTML = `<h3>Como funciona a batalha oficial</h3>
+      <p>A PATOX LIVE faz parte de um grupo oficial das agências do TikTok, onde muita gente procura batalha todos os dias. Por isso a gente consegue marcar a sua batalha oficial rapidinho, sem ficar esperando.</p>
+      <p>Lá saem chamadas de batalha todo dia, com metas de diamantes e regras próprias de cada batalha. Trocou as moedas? A equipe te chama para combinar o dia, o horário e as regras.</p>`;
     $("rl-shop").innerHTML = ITENS.map((it) => {
       const pago = it.tipo !== "gratis";
       const resta = it.estoque_mes == null ? null : (E.estoque || {})[it.id];
@@ -366,7 +371,7 @@
     if (E.pagos_so_com_meta && mb) r.push(`Pix e equipamentos da loja são só para quem bateu a meta do Backstage no mês (${mb.alvo} dias válidos e ${mb.alvo2} horas).`);
     r.push(`Cada streamer pode trocar até ${moeda(E.limite_pagos)} em Pix e equipamentos por mês.`);
     r.push("Tudo zera no dia 1: tickets, moedas, missões e estoque da loja. Use suas moedas antes da virada!");
-    r.push(`Prêmios raros, Pix e equipamentos são entregues até o dia 10 do mês seguinte (dia 10 de ${proxMes()}), igual às premiações do ranking. É que o TikTok só libera o pagamento das agências a partir do dia 5. A live oficial a equipe combina o dia com você.`);
+    r.push(`Prêmios raros, Pix e equipamentos são entregues até o dia 10 do mês seguinte (dia 10 de ${proxMes()}), igual às premiações do ranking. É que o TikTok só libera o pagamento das agências a partir do dia 5. A batalha oficial a equipe combina o dia com você.`);
     $("rl-regras").innerHTML = r.map((t) => typeof t === "string" ? `<li><span>${t}</span></li>` : `<li class="alerta"><span>${t.t}</span></li>`).join("");
 
     const ordem = [...FATIAS].sort((a, b) => b.chance - a.chance);
