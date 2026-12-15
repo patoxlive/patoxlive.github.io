@@ -1,4 +1,10 @@
 /* PATOX LIVE — Área do Streamer: configuração e utilidades compartilhadas */
+// Segurança: a Área do Streamer não pode ser aberta dentro de outro site (evita páginas falsas que enganam cliques)
+if (window.top !== window.self) {
+  try { window.top.location.replace(window.self.location.href); } catch (_) {}
+  document.documentElement.innerHTML = "<body style='font-family:sans-serif;padding:2rem;background:#fff'><p>Por segurança, a Área do Streamer só abre no site oficial da PATOX LIVE.</p><p><a href='https://patoxlive.github.io/area/' target='_top' rel='noopener'>Abrir patoxlive.github.io/area</a></p></body>";
+  throw new Error("Área do Streamer aberta dentro de outro site");
+}
 (function () {
   const SUPABASE_URL = "https://sojlcwkexexiqbmfzdab.supabase.co";
   const SUPABASE_KEY = "sb_publishable_15lzVe-gSg1JlRFKxd4keA_m3Kjo-RW";
