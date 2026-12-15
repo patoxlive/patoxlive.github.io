@@ -16,6 +16,7 @@
 @keyframes rl-twinkle { from { opacity: 1; } to { opacity: .35; } }
 
 .rl-aviso { background: var(--lilac-100); color: var(--purple-600); font-weight: 600; font-size: 0.95rem; padding: 0.7rem var(--gutter); text-align: center; }
+.rl-aviso.is-erro { background: #FDE7EC; color: #B3123E; }
 .rl-aviso.is-teste { background: #FFF3C4; color: #5C3B00; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; }
 .rl-aviso b { font-weight: 800; }
 .rl-aviso button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--night); color: #fff; font: 700 0.9rem var(--font-body); cursor: pointer; }
@@ -143,6 +144,9 @@
 .rl-regras { list-style: none; display: grid; gap: 10px; margin-top: 8px; }
 .rl-regras li { display: flex; gap: 10px; align-items: flex-start; }
 .rl-regras li::before { content: ""; flex: none; width: 10px; height: 10px; margin-top: 0.5em; border-radius: 3px; background: var(--live); transform: rotate(45deg); }
+.rl-regras li.alerta { background: #FDE7EC; border: 1px solid #F7C3CF; border-radius: 12px; padding: 10px 12px; color: #5A0A22; }
+.rl-regras li.alerta::before { background: #D7263D !important; }
+.rl-regras li.alerta b { color: #B3123E; }
 .rl-natal .rl-regras li:nth-child(even)::before { background: var(--rl-green); }
 .rl-scroll { overflow-x: auto; }
 .rl-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.95rem; }

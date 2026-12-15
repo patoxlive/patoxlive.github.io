@@ -357,6 +357,7 @@
     const bn = bonusInfo();
     if (bn) r.push(`Dia ${dataBR(bn.dia)} é ${esc(bn.nome)}. ${esc(bn.descricao || "Chances maiores na roleta.")} Vale para os giros feitos nesse dia, de 0h às 23h59.${E.limite_raros_total != null && !bn.raros_extra ? " O limite de prêmio raro do mês continua valendo." : ""}`);
     r.push("O Backstage do TikTok atualiza 1 dia depois. Por isso a live de hoje vira ticket amanhã.");
+    r.splice(1, 0, { alerta: true, t: "<b>Proibido fazer live AFK para farmar tickets.</b> Live AFK é abrir a live e deixar rodando só para contar horas, sem você aparecer nem interagir com quem está assistindo. A equipe da PATOX vai acompanhar as lives, e quem for pego fazendo live AFK tem os tickets e as moedas zerados." });
     r.push("As missões dão tickets e moedas a mais e se completam sozinhas. Veja no botão Missões.");
     const soNoDia = !!bn && FATIAS.filter((s) => s.raro).every((s) => chanceNormal(s) === 0);
     const metaTxt = E.raro_so_com_meta && mb ? ` Ele é só para quem bateu a meta do Backstage no mês (${mb.alvo} dias válidos e ${mb.alvo2} horas).` : "";
@@ -366,7 +367,7 @@
     r.push(`Cada streamer pode trocar até ${moeda(E.limite_pagos)} em Pix e equipamentos por mês.`);
     r.push("Tudo zera no dia 1: tickets, moedas, missões e estoque da loja. Use suas moedas antes da virada!");
     r.push(`Prêmios raros, Pix e equipamentos são entregues até o dia 10 do mês seguinte (dia 10 de ${proxMes()}), igual às premiações do ranking. É que o TikTok só libera o pagamento das agências a partir do dia 5. A live oficial a equipe combina o dia com você.`);
-    $("rl-regras").innerHTML = r.map((t) => `<li><span>${t}</span></li>`).join("");
+    $("rl-regras").innerHTML = r.map((t) => typeof t === "string" ? `<li><span>${t}</span></li>` : `<li class="alerta"><span>${t.t}</span></li>`).join("");
 
     const ordem = [...FATIAS].sort((a, b) => b.chance - a.chance);
     const pr = FATIAS.filter((s) => s.raro).reduce((a, s) => a + chanceNormal(s), 0);
@@ -444,6 +445,11 @@
       a.className = "rl-aviso is-teste";
       a.innerHTML = `<span>${modoTeste() ? "Modo teste da equipe: seus giros e trocas não contam para ninguém. " : ""}${situ}</span>` +
         `<button type="button" id="rl-bloq" class="${E.bloqueada ? "liberar" : ""}">${E.bloqueada ? "Liberar para os streamers" : "Bloquear a roleta"}</button>`;
+      a.hidden = false; return;
+    }
+    if (E.penalidade) {
+      a.className = "rl-aviso is-erro";
+      a.textContent = `Seus tickets e moedas foram zerados em ${new Date(E.penalidade.em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Bahia" })} por ${String(E.penalidade.motivo || "Live AFK").replace(/^Live /, "live ")}. As próximas lives de verdade voltam a contar normalmente.`;
       a.hidden = false; return;
     }
     a.hidden = true;

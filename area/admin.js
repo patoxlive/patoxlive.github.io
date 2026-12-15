@@ -1059,7 +1059,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
         <table class="tabela">
           <thead><tr><th>TikTok</th><th>Horas desde ${dm(cfg.inicio)}</th><th>Tickets</th><th>Giros</th><th>Moedas</th><th>Sequência</th><th>Meta do Backstage</th><th>Itens pagos</th><th></th></tr></thead>
           <tbody>${lista.map((s) => `<tr>
-            <td><span class="criador-tt">@${esc(s.usuario)}</span></td>
+            <td><span class="criador-tt">@${esc(s.usuario)}</span>${s.penalidade ? ` <span class="chip chip--live" title="${esc(s.penalidade.motivo)}">Zerado ${dataHora(s.penalidade.em).slice(0, 5)}</span>` : ""}</td>
             <td>${horas(s.horas)}</td>
             <td><strong>${numero(s.tickets)}</strong></td>
             <td>${numero(s.giros)}</td>
@@ -1067,7 +1067,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
             <td>${numero(s.sequencia)} d</td>
             <td>${s.meta_ok ? '<span class="chip chip--ok">Bateu</span>' : '<span class="muted">Ainda não</span>'}</td>
             <td>${moeda(s.gasto_pagos)}</td>
-            <td><a class="btn btn--ghost btn--sm" href="roleta.html?ver=${encodeURIComponent(s.criador)}">Ver como</a></td>
+            <td><div class="tabela__acoes"><a class="btn btn--ghost btn--sm" href="roleta.html?ver=${encodeURIComponent(s.criador)}">Ver como</a><button class="btn btn--danger btn--sm" type="button" data-rzerar="${esc(s.criador)}" data-ruser="${esc(s.usuario)}" title="Live AFK: zera os tickets e as moedas">Zerar (AFK)</button></div></td>
           </tr>`).join("")}</tbody>
         </table></div>
       </details>`;
@@ -1085,6 +1085,17 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
       if (error) { toast("Não deu para salvar. Tente de novo.", true); bq.disabled = false; return; }
       toast(bloquear ? "Roleta bloqueada para os streamers." : data && data.inicio_mudou ? "Roleta liberada! As horas contam a partir de hoje." : "Roleta liberada para os streamers!");
       document.querySelectorAll("[data-nav-roleta]").forEach((l) => { l.hidden = bloquear; });
+      carregarRoleta();
+      return;
+    }
+    const bz = e.target.closest("[data-rzerar]");
+    if (bz) {
+      const ok = await confirmar({ titulo: `Zerar @${bz.dataset.ruser}?`, texto: "Use quando a equipe pegar o streamer fazendo live AFK. Os tickets e as moedas que ele tem agora vão a zero e ele vê um aviso na roleta. As próximas lives voltam a contar normalmente. Não dá para desfazer pelo Painel.", botao: "Zerar tickets e moedas", perigo: true });
+      if (!ok) return;
+      bz.disabled = true;
+      const { data, error } = await sb.rpc("roleta_zerar", { p_criador: bz.dataset.rzerar, p_motivo: "Live AFK" });
+      if (error) { toast("Não deu para zerar. Tente de novo.", true); bz.disabled = false; return; }
+      toast(`@${bz.dataset.ruser}: ${numero(data.tickets)} tickets e ${numero(data.moedas)} moedas zerados.`);
       carregarRoleta();
       return;
     }
