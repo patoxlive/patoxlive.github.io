@@ -1019,7 +1019,17 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
           ? '<button class="btn btn--ghost btn--sm" type="button" data-racao="desfazer">Desfazer</button>'
           : '<button class="btn btn--primary btn--sm" type="button" data-racao="entregar">Marcar como entregue</button>'}</div>
       </div>`;
-    const lista = [...(p.streamers || [])].sort((a, b) => Number(b.horas) - Number(a.horas) || a.usuario.localeCompare(b.usuario));
+    const lista = [...(p.streamers || [])].sort((a, b) => {
+      const sa = situacaoRoleta(a), sb2 = situacaoRoleta(b);
+      if (sa.ordem !== sb2.ordem) return sa.ordem - sb2.ordem;
+      if (sa.ordem <= 1) return new Date(b.ultimo_giro) - new Date(a.ultimo_giro);
+      return Number(b.tickets) - Number(a.tickets) || a.usuario.localeCompare(b.usuario);
+    });
+    const jaGiraram = lista.filter((s) => Number(s.giros) > 0).length;
+    const naoGiraram = lista.filter((s) => Number(s.giros) === 0);
+    const parados = lista.filter((s) => situacaoRoleta(s).ordem > 0 && Number(s.tickets) > 0).length;
+    const ultimos = p.ultimos_giros || [], semLogin = p.sem_login_lista || [];
+    naoGiraramRoleta = naoGiraram.map((s) => "@" + s.usuario);
     alvo.innerHTML = `
       <div class="card">
         <div class="card__head">
@@ -1042,6 +1052,47 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
         </div>
       </div>
 
+      <div class="card">
+        <div class="card__head">
+          <div>
+            <h2>Quem está girando</h2>
+            <span class="muted">${numero(jaGiraram)} de ${numero(lista.length)} streamers com login já giraram em ${nomeMes(mes)}${parados ? ` · ${numero(parados)} com tickets parados` : ""}${p.sem_login ? ` · ${numero(p.sem_login)} sem login` : ""}</span>
+          </div>
+          ${naoGiraram.length ? `<button class="btn btn--ghost btn--sm" type="button" id="r-copiar-nao">Copiar @ de quem não girou</button>` : ""}
+        </div>
+        <div style="overflow-x:auto">
+        <table class="tabela">
+          <thead><tr><th>TikTok</th><th>Situação</th><th>Último giro</th><th>Giros</th><th>Tickets</th><th>Moedas</th><th>Horas desde ${dm(cfg.inicio)}</th><th>Meta</th><th></th></tr></thead>
+          <tbody>${lista.map((s) => { const st = situacaoRoleta(s); return `<tr>
+            <td><span class="criador-tt">@${esc(s.usuario)}</span>${s.penalidade ? ` <span class="chip chip--live" title="${esc(s.penalidade.motivo)}">Zerado ${dataHora(s.penalidade.em).slice(0, 5)}</span>` : ""}</td>
+            <td><span class="chip ${st.cls}">${st.txt}</span></td>
+            <td>${s.ultimo_giro ? `${dataHora(s.ultimo_giro)}<br><small class="muted">${quandoFoi(s.ultimo_giro)}</small>` : '<span class="muted">nunca</span>'}</td>
+            <td>${numero(s.giros)}</td>
+            <td><strong style="color:${Number(s.tickets) > 0 && !(st.ordem === 0) ? "var(--error)" : "inherit"}">${numero(s.tickets)}</strong></td>
+            <td>${numero(s.moedas)}</td>
+            <td>${horas(s.horas)}</td>
+            <td>${s.meta_ok ? '<span class="chip chip--ok">Bateu</span>' : '<span class="muted">Ainda não</span>'}</td>
+            <td><div class="tabela__acoes"><a class="btn btn--ghost btn--sm" href="roleta.html?ver=${encodeURIComponent(s.criador)}">Ver como</a><button class="btn btn--danger btn--sm" type="button" data-rzerar="${esc(s.criador)}" data-ruser="${esc(s.usuario)}" title="Live AFK: zera os tickets e as moedas">Zerar (AFK)</button></div></td>
+          </tr>`; }).join("")}</tbody>
+        </table></div>
+        <div class="card__body muted" style="font-size:.85rem">Tickets em vermelho = o streamer tem tickets e não está girando. Vale chamar ele no privado.</div>
+      </div>
+
+      <div class="duas-col">
+        <div class="card">
+          <div class="card__head"><h2>Últimos giros</h2><span class="muted">${numero(p.giros)} no mês</span></div>
+          ${ultimos.length ? `<div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Quando</th><th>TikTok</th><th>Ganhou</th></tr></thead><tbody>${ultimos.map((g) => `<tr>
+            <td>${dataHora(g.criado_em)}</td>
+            <td><span class="criador-tt">@${esc(g.usuario)}</span></td>
+            <td>${g.raro ? `<span class="chip chip--ok">${esc(g.nome)}</span>` : `${numero(g.moedas)} moedas${g.convertido ? ' <span class="muted">(caiu no prêmio raro)</span>' : ""}`}</td>
+          </tr>`).join("")}</tbody></table></div>` : '<div class="card__body muted">Ninguém girou ainda neste mês.</div>'}
+        </div>
+        <div class="card">
+          <div class="card__head"><h2>Sem login <span class="chip">${numero(semLogin.length)}</span></h2><span class="muted">Não conseguem girar</span></div>
+          <div class="card__body">${semLogin.length ? `<p class="muted" style="margin-bottom:.6rem">Esses streamers estão ativos, mas ainda não têm acesso à Área do Streamer. Crie o login deles na aba Streamers.</p><div style="display:flex;flex-wrap:wrap;gap:6px">${semLogin.map((u) => `<span class="chip">@${esc(u)}</span>`).join("")}</div>` : '<span class="muted">Todo mundo tem login.</span>'}</div>
+        </div>
+      </div>
+
       <div class="duas-col">
         <div class="card">
           <div class="card__head"><h2>Para entregar <span class="chip chip--live">${pend.length}</span></h2></div>
@@ -1051,28 +1102,28 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
           <div class="card__head"><h2>Já entregue <span class="chip chip--ok">${feitos.length}</span></h2></div>
           <div data-rlista>${feitos.length ? feitos.map(item).join("") : '<div class="card__body muted">Nada entregue ainda.</div>'}</div>
         </div>
-      </div>
-
-      <details class="card">
-        <summary class="card__head" style="cursor:pointer"><h2>Streamers na roleta (${lista.length})</h2><span class="muted">Tickets, moedas e meta de cada um</span></summary>
-        <div style="overflow-x:auto">
-        <table class="tabela">
-          <thead><tr><th>TikTok</th><th>Horas desde ${dm(cfg.inicio)}</th><th>Tickets</th><th>Giros</th><th>Moedas</th><th>Sequência</th><th>Meta do Backstage</th><th>Itens pagos</th><th></th></tr></thead>
-          <tbody>${lista.map((s) => `<tr>
-            <td><span class="criador-tt">@${esc(s.usuario)}</span>${s.penalidade ? ` <span class="chip chip--live" title="${esc(s.penalidade.motivo)}">Zerado ${dataHora(s.penalidade.em).slice(0, 5)}</span>` : ""}</td>
-            <td>${horas(s.horas)}</td>
-            <td><strong>${numero(s.tickets)}</strong></td>
-            <td>${numero(s.giros)}</td>
-            <td>${numero(s.moedas)}</td>
-            <td>${numero(s.sequencia)} d</td>
-            <td>${s.meta_ok ? '<span class="chip chip--ok">Bateu</span>' : '<span class="muted">Ainda não</span>'}</td>
-            <td>${moeda(s.gasto_pagos)}</td>
-            <td><div class="tabela__acoes"><a class="btn btn--ghost btn--sm" href="roleta.html?ver=${encodeURIComponent(s.criador)}">Ver como</a><button class="btn btn--danger btn--sm" type="button" data-rzerar="${esc(s.criador)}" data-ruser="${esc(s.usuario)}" title="Live AFK: zera os tickets e as moedas">Zerar (AFK)</button></div></td>
-          </tr>`).join("")}</tbody>
-        </table></div>
-      </details>`;
+      </div>`;
   }
+  // situação de cada streamer na roleta
+  function situacaoRoleta(s) {
+    const dias = s.ultimo_giro ? (Date.now() - new Date(s.ultimo_giro).getTime()) / 864e5 : null;
+    if (dias != null && dias <= 3) return { ordem: 0, cls: "chip--ok", txt: "Girando" };
+    if (dias != null) return { ordem: 1, cls: "", txt: "Parou de girar" };
+    if (Number(s.tickets) > 0) return { ordem: 2, cls: "chip--live", txt: "Não girou ainda" };
+    return { ordem: 3, cls: "", txt: "Sem tickets" };
+  }
+  function quandoFoi(ts) {
+    const d = Math.floor((Date.now() - new Date(ts).getTime()) / 864e5);
+    return d <= 0 ? "hoje" : d === 1 ? "ontem" : `há ${d} dias`;
+  }
+  let naoGiraramRoleta = [];
   $("r-painel").addEventListener("click", async (e) => {
+    if (e.target.closest("#r-copiar-nao")) {
+      const txt = naoGiraramRoleta.join(" ");
+      try { await navigator.clipboard.writeText(txt); toast("Copiado! É só colar no grupo."); }
+      catch (_) { await confirmar({ titulo: "Quem não girou", texto: "Copie a lista abaixo:", botao: "Fechar", campo: { label: "Lista", valor: txt } }); }
+      return;
+    }
     const bq = e.target.closest("#r-bloqueio");
     if (bq) {
       const bloquear = bq.dataset.bloq === "1";
