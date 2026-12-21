@@ -20,6 +20,8 @@
       $("tab-" + k).hidden = !on;
     }
     try { localStorage.setItem("patox-admin-aba", nome); } catch (_) {}
+    const t = abas[nome], barra = t && t.parentElement;
+    if (barra && barra.scrollWidth > barra.clientWidth) barra.scrollLeft = t.offsetLeft - (barra.clientWidth - t.offsetWidth) / 2;
   }
   abas.streamers.addEventListener("click", () => abrirAba("streamers"));
   abas.aulas.addEventListener("click", () => abrirAba("aulas"));
@@ -1062,29 +1064,34 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
         </div>
         <div style="overflow-x:auto">
         <table class="tabela">
-          <thead><tr><th>TikTok</th><th>Situação</th><th>Último giro</th><th>Giros</th><th>Tickets</th><th>Moedas</th><th>Horas desde ${dm(cfg.inicio)}</th><th>Meta</th><th></th></tr></thead>
+          <thead><tr><th>TikTok</th><th>Situação</th><th>Último giro</th><th>Giros feitos</th><th>Tickets para girar</th><th>Moedas</th><th>Horas de live desde ${dm(cfg.inicio)}</th><th>Meta do Backstage</th><th></th></tr></thead>
           <tbody>${lista.map((s) => { const st = situacaoRoleta(s); return `<tr>
             <td><span class="criador-tt">@${esc(s.usuario)}</span>${s.penalidade ? ` <span class="chip chip--live" title="${esc(s.penalidade.motivo)}">Zerado ${dataHora(s.penalidade.em).slice(0, 5)}</span>` : ""}</td>
-            <td><span class="chip ${st.cls}">${st.txt}</span></td>
-            <td>${s.ultimo_giro ? `${dataHora(s.ultimo_giro)}<br><small class="muted">${quandoFoi(s.ultimo_giro)}</small>` : '<span class="muted">nunca</span>'}</td>
-            <td>${numero(s.giros)}</td>
-            <td><strong style="color:${Number(s.tickets) > 0 && !(st.ordem === 0) ? "var(--error)" : "inherit"}">${numero(s.tickets)}</strong></td>
-            <td>${numero(s.moedas)}</td>
-            <td>${horas(s.horas)}</td>
-            <td>${s.meta_ok ? '<span class="chip chip--ok">Bateu</span>' : '<span class="muted">Ainda não</span>'}</td>
+            <td data-label="Situação"><span class="chip ${st.cls}">${st.txt}</span></td>
+            <td data-label="Último giro">${s.ultimo_giro ? `${dataHora(s.ultimo_giro)} <small class="muted">(${quandoFoi(s.ultimo_giro)})</small>` : '<span class="muted">nunca</span>'}</td>
+            <td data-label="Giros feitos">${numero(s.giros)}</td>
+            <td data-label="Tickets para girar"><strong style="color:${Number(s.tickets) > 0 && !(st.ordem === 0) ? "var(--error)" : "inherit"}">${numero(s.tickets)}</strong></td>
+            <td data-label="Moedas">${numero(s.moedas)}</td>
+            <td data-label="Horas de live desde ${dm(cfg.inicio)}">${horas(s.horas)}</td>
+            <td data-label="Meta do Backstage">${s.meta_ok ? '<span class="chip chip--ok">Bateu</span>' : '<span class="muted">Ainda não</span>'}</td>
             <td><div class="tabela__acoes"><a class="btn btn--ghost btn--sm" href="roleta.html?ver=${encodeURIComponent(s.criador)}">Ver como</a><button class="btn btn--danger btn--sm" type="button" data-rzerar="${esc(s.criador)}" data-ruser="${esc(s.usuario)}" title="Live AFK: zera os tickets e as moedas">Zerar (AFK)</button></div></td>
           </tr>`; }).join("")}</tbody>
         </table></div>
-        <div class="card__body muted" style="font-size:.85rem">Tickets em vermelho = o streamer tem tickets e não está girando. Vale chamar ele no privado.</div>
+        <div class="card__body muted" style="font-size:.85rem;display:grid;gap:4px">
+          <div><strong>Giros feitos:</strong> quantas vezes o streamer já girou a roleta neste mês.</div>
+          <div><strong>Tickets para girar:</strong> giros que ele ainda pode fazer. Em vermelho quando ele tem tickets e não está girando: vale chamar no privado.</div>
+          <div><strong>Moedas:</strong> o saldo que ele tem agora para trocar na loja.</div>
+          <div><strong>Horas de live:</strong> horas feitas desde ${dm(cfg.inicio)}. É isso que vira ticket (1 a cada ${Number(cfg.horas_por_ticket) === 1 ? "hora" : cfg.horas_por_ticket + " horas"}).</div>
+        </div>
       </div>
 
       <div class="duas-col">
         <div class="card">
           <div class="card__head"><h2>Últimos giros</h2><span class="muted">${numero(p.giros)} no mês</span></div>
           ${ultimos.length ? `<div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Quando</th><th>TikTok</th><th>Ganhou</th></tr></thead><tbody>${ultimos.map((g) => `<tr>
-            <td>${dataHora(g.criado_em)}</td>
+            <td data-label="Quando">${dataHora(g.criado_em)}</td>
             <td><span class="criador-tt">@${esc(g.usuario)}</span></td>
-            <td>${g.raro ? `<span class="chip chip--ok">${esc(g.nome)}</span>` : `${numero(g.moedas)} moedas${g.convertido ? ' <span class="muted">(caiu no prêmio raro)</span>' : ""}`}</td>
+            <td data-label="Ganhou">${g.raro ? `<span class="chip chip--ok">${esc(g.nome)}</span>` : `${numero(g.moedas)} moedas${g.convertido ? ' <span class="muted">(caiu no prêmio raro)</span>' : ""}`}</td>
           </tr>`).join("")}</tbody></table></div>` : '<div class="card__body muted">Ninguém girou ainda neste mês.</div>'}
         </div>
         <div class="card">
