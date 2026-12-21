@@ -322,13 +322,25 @@
   const TAGS = { gratis: "Grátis", pix: "Pix", equipamento: "Equipamento" };
   function renderLoja() {
     $("rl-loja-t").textContent = natal ? "Loja de Natal" : "Loja do mês";
-    $("rl-loja-sub").textContent = `1 moeda vale ${moeda(E.valor_moeda || 0.1)}. A batalha oficial não tem limite. Pix e equipamentos têm estoque do mês para a ninhada toda: quem trocar primeiro leva. O estoque volta no dia 1. Pix e equipamentos são entregues até o dia 10 de ${proxMes()}.`;
+    $("rl-loja-sub").textContent = `1 moeda vale ${moeda(E.valor_moeda || 0.1)}. Troque suas moedas pelos prêmios abaixo.`;
     const mb = metaBase();
-    const info = [];
+    const pagos = ITENS.filter((it) => it.tipo !== "gratis" && it.estoque_mes != null);
+    const qtds = [...new Set(pagos.map((it) => Number(it.estoque_mes)))];
+    const estoqueTxt = qtds.length === 1
+      ? `Cada Pix e cada equipamento tem só ${qtds[0] === 1 ? "1 unidade" : qtds[0] + " unidades"} no mês para todos os streamers juntos.`
+      : "Cada item mostra quantos ainda restam para todos os streamers juntos.";
+    const como = [
+      `<b>O estoque é da agência toda.</b> ${estoqueTxt} Quem trocar primeiro leva, e o estoque volta no dia 1.`,
+      `<b>Cada pessoa pode pegar até ${moeda(E.limite_pagos)} por mês</b>, somando Pix e equipamentos. Exemplo: Pix de R$ 20 + Pix de R$ 10 = R$ 30.`,
+    ];
+    if (E.pagos_so_com_meta && mb) como.push(`<b>Pix e equipamentos são só para quem bateu a meta do Backstage</b> no mês (${mb.alvo} dias válidos e ${mb.alvo2} horas).`);
+    if (ITENS.some((it) => it.id === "live")) como.push(`<b>A batalha oficial não tem limite:</b> dá para trocar quantas vezes quiser.`);
+    como.push(`<b>Pix e equipamentos são entregues até o dia 10 de ${proxMes()}.</b>`);
+    const info = [`<div class="rl-lojacomo"><h3>Como funciona a loja</h3><ul>${como.map((t) => `<li>${t}</li>`).join("")}</ul></div>`];
     if (modoTeste()) info.push(`<div>Modo teste: a loja não olha meta, limite nem estoque, e as trocas não viram pedido de verdade.</div>`);
     else {
-      if (E.pagos_so_com_meta && mb) info.push(`<div>Pix e equipamentos: só para quem bateu a meta do Backstage no mês (<b>${mb.alvo} dias válidos e ${mb.alvo2} horas</b>). Você: <b>${plural(E.dias_mes || 0, "dia", "dias")}</b> e <b>${horas(E.horas_mes)}</b>. ${E.meta_ok ? '<span class="ok">Meta batida!</span>' : ""}</div>`);
-      info.push(`<div>Limite: até <b>${moeda(E.limite_pagos)}</b> em Pix e equipamentos por mês. Você já usou <b>${moeda(E.gasto_pagos)}</b>.</div>`);
+      if (E.pagos_so_com_meta && mb) info.push(`<div>Sua meta do Backstage: <b>${plural(E.dias_mes || 0, "dia", "dias")}</b> e <b>${horas(E.horas_mes)}</b> de ${mb.alvo} dias e ${mb.alvo2} horas. ${E.meta_ok ? '<span class="ok">Meta batida!</span>' : ""}</div>`);
+      info.push(`<div>Você já usou <b>${moeda(E.gasto_pagos)}</b> dos seus <b>${moeda(E.limite_pagos)}</b> deste mês.</div>`);
     }
     $("rl-lojainfo").innerHTML = info.join("");
 
@@ -346,7 +358,7 @@
       else if (!modoTeste() && pago && E.pagos_so_com_meta && !E.meta_ok) { txt = "Só com a meta do Backstage"; off = true; }
       else if (!modoTeste() && resta != null && resta <= 0) { txt = "Esgotado este mês"; off = true; }
       else if (E.moedas < it.moedas) { txt = `Faltam ${numero(it.moedas - E.moedas)} moedas`; off = true; }
-      const est = resta == null ? "Sem limite" : resta > 0 ? `Estoque do mês: ${resta}` : "Esgotado este mês";
+      const est = resta == null ? "Sem limite" : resta > 0 ? `${resta === 1 ? "Resta 1" : "Restam " + resta} este mês (para todos)` : "Esgotado este mês";
       return `<div class="rl-item"><span class="rl-tag ${esc(it.tipo)}">${TAGS[it.tipo] || ""}</span><h3>${esc(it.nome)}</h3>${it.obs ? `<p>${esc(it.obs)}</p>` : ""}<div class="rl-price">${numero(it.moedas)} moedas</div><div class="rl-stock">${est}</div><button type="button" class="rl-buy" data-item="${esc(it.id)}"${off ? " disabled" : ""}>${esc(txt)}</button></div>`;
     }).join("");
   }
