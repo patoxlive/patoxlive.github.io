@@ -1024,7 +1024,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
           <div class="criador-tt">@${esc(quem[x.criador_id] || x.criador_id)}</div>
           <div><strong>${esc(x.descricao)}</strong></div>
           <div class="muted" style="font-size:.82rem">${x.origem === "roleta" ? "Prêmio raro da roleta" : "Loja · " + numero(x.moedas) + " moedas"} · ${dataHora(x.criado_em)}${x.entregue && x.entregue_em ? " · entregue em " + dataHora(x.entregue_em) : ""}</div>
-          ${x.obs ? (/^https:\/\/[^\s"'<>]+$/.test(x.obs.trim()) ? `<div style="margin-top:6px"><a class="btn btn--ghost btn--sm" href="${esc(x.obs.trim())}" target="_blank" rel="noopener noreferrer">Abrir link para comprar</a></div>` : `<div class="muted" style="font-size:.82rem;margin-top:4px">${esc(x.obs)}</div>`) : ""}
+          ${x.obs ? (/^https:\/\/[^\s"'<>]+$/.test(x.obs.trim()) ? `<div style="margin-top:6px"><a class="btn btn--live btn--sm" href="${esc(x.obs.trim())}" target="_blank" rel="noopener noreferrer">🛒 Abrir link para comprar</a></div>` : `<div class="muted" style="font-size:.82rem;margin-top:4px">${esc(x.obs)}</div>`) : ""}
         </div>
         <strong class="pag-item__valor">${Number(x.custo) > 0 ? moeda(x.custo) : "grátis"}</strong>
         <div class="tabela__acoes" style="grid-column:1/-1">${x.entregue
