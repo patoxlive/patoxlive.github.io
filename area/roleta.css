@@ -244,3 +244,14 @@
   .rl-pcard, .rl-drawer { animation: none; }
   .rl-tw, .rl-natal .rl-bulb, .rl-bonus.hoje { animation: none; }
 }
+
+/* tema de Ano Novo: dourado, branco e rosa da PATOX */
+.rl-anonovo .rl-rail { height: 26px; background: var(--night); position: relative; overflow: hidden; }
+.rl-anonovo .rl-stage { background: radial-gradient(120% 90% at 30% 10%, #4A2470, #1D0C30 60%, #140821); }
+.rl-anonovo .rl-bulb { animation: rl-twinkle 1.2s ease-in-out infinite alternate; }
+.rl-anonovo .rl-bulb.b { animation-delay: .6s; }
+.rl-anonovo .rl-kicker { color: #FBD46A; }
+.rl-anonovo .rl-dots i.on:nth-child(even) { background: #E0A21B; }
+.rl-anonovo .rl-regras li:nth-child(even)::before { background: #E0A21B; }
+.rl-anonovo .rl-pcard::before { content: ""; position: absolute; left: 16px; right: 16px; top: -3px; height: 8px; border-radius: 0 0 8px 8px; background: repeating-linear-gradient(90deg, #E0A21B 0 14px, #FFFFFF 14px 28px, #E91E56 28px 42px); }
+@media (prefers-reduced-motion: reduce) { .rl-anonovo .rl-bulb { animation: none; } }

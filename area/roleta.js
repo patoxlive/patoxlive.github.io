@@ -18,7 +18,7 @@
   const C = 200, R = 184;
 
   let E = null, FATIAS = [], ITENS = [], HIST = [], MURAL = [];
-  let busy = false, rot = 0, natal = false;
+  let busy = false, rot = 0, natal = false, anoNovo = false, festa = false;
   let som = true;
   try { som = localStorage.getItem("patox-roleta-som") !== "0"; } catch (_) {}
 
@@ -85,7 +85,7 @@
     return;
   }
   if (!E || !E.existe) { telaSimples("A roleta deste mês ainda não abriu", "Assim que a equipe da PATOX abrir, ela aparece aqui."); return; }
-  if (E.bloqueada && !E.admin) { telaSimples(E.tema === "natal" ? "A Roleta de Natal está chegando" : "A roleta está chegando", "A equipe da PATOX vai avisar quando ela abrir. Enquanto isso, bora fazer live!"); return; }
+  if (E.bloqueada && !E.admin) { telaSimples(E.tema === "natal" ? "A Roleta de Natal está chegando" : E.tema === "ano_novo" ? "A Roleta de Ano Novo está chegando" : "A roleta está chegando", "A equipe da PATOX vai avisar quando ela abrir. Enquanto isso, bora fazer live!"); return; }
   if (E.sem_criador) { telaSimples("Falta ligar a sua conta", "Sua conta ainda não está ligada ao seu perfil do TikTok. Chame a equipe da PATOX que a gente resolve rapidinho."); return; }
 
   const [rf, ri] = await Promise.all([
@@ -103,7 +103,11 @@
   if (Math.abs(acc - 360) > 0.01) for (const s of FATIAS) { s.a0 *= escala; s.a1 *= escala; s.deg *= escala; }
 
   natal = E.tema === "natal";
+  anoNovo = E.tema === "ano_novo";
+  festa = natal || anoNovo;
+  const ANO = anoNovo ? new Date(E.mes + "T12:00:00").getFullYear() + 1 : null; // tema de Ano Novo de dezembro/2026 → 2027
   document.body.classList.toggle("rl-natal", natal);
+  document.body.classList.toggle("rl-anonovo", anoNovo);
   document.body.classList.toggle("rl-sorte", !!E.bonus_hoje);
   const rl = $("rl");
   app.replaceChildren(rl);
@@ -125,13 +129,14 @@
           ? `<text class="rl-wl${s.raro ? " raro" : ""}" transform="translate(${C} ${C}) rotate(${(m - 90).toFixed(2)})" x="${R - 14}" y="0" text-anchor="end" dominant-baseline="central" style="fill:${ink}">${txt}</text>`
           : `<text class="rl-wl${s.raro ? " raro" : ""}" transform="translate(${C} ${C}) rotate(${(m + 90).toFixed(2)})" x="${-(R - 14)}" y="0" text-anchor="start" dominant-baseline="central" style="fill:${ink}">${txt}</text>`) + "</g>";
     }).join("");
-    const cores = natal ? ["#D7263D", "#2BB061", "#FBD46A"] : ["#E0A21B", "#F6EFD3"];
+    const cores = natal ? ["#D7263D", "#2BB061", "#FBD46A"] : anoNovo ? ["#FBD46A", "#FFFFFF", "#E91E56"] : ["#E0A21B", "#F6EFD3"];
     let bulbs = "";
     for (let i = 0; i < 28; i++) { const [x, y] = pt(i * 360 / 28, R + 7); bulbs += `<circle class="rl-bulb${i % 2 ? " b" : ""}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" style="fill:${cores[i % cores.length]}"/>`; }
-    const azevinho = natal ? `<g transform="translate(${C} ${C - 44})"><path d="M0 0C-6-10-20-12-30-6C-24-5-22 0-26 4C-16 6-6 4 0 0Z" fill="#1F8A4C" stroke="#0F5A2E" stroke-width="1.2"/><path d="M0 0C6-10 20-12 30-6C24-5 22 0 26 4C16 6 6 4 0 0Z" fill="#2BB061" stroke="#0F5A2E" stroke-width="1.2"/><circle cx="-4" cy="-3" r="4.5" fill="#D7263D"/><circle cx="4" cy="-3" r="4.5" fill="#E53950"/><circle cx="0" cy="-8" r="4.5" fill="#D7263D"/></g>` : "";
+    const azevinho = natal ? `<g transform="translate(${C} ${C - 44})"><path d="M0 0C-6-10-20-12-30-6C-24-5-22 0-26 4C-16 6-6 4 0 0Z" fill="#1F8A4C" stroke="#0F5A2E" stroke-width="1.2"/><path d="M0 0C6-10 20-12 30-6C24-5 22 0 26 4C16 6 6 4 0 0Z" fill="#2BB061" stroke="#0F5A2E" stroke-width="1.2"/><circle cx="-4" cy="-3" r="4.5" fill="#D7263D"/><circle cx="4" cy="-3" r="4.5" fill="#E53950"/><circle cx="0" cy="-8" r="4.5" fill="#D7263D"/></g>`
+      : anoNovo ? `<g transform="translate(${C} ${C - 50})"><rect x="-27" y="-10" width="54" height="20" rx="10" style="fill:#E0A21B;stroke:#FBD46A;stroke-width:1.5"/><text x="0" y="4.5" text-anchor="middle" style="fill:#1D0C30;font:800 12px Unbounded,sans-serif">${ANO}</text></g>` : "";
     $("rl-wheel").innerHTML = `<circle cx="${C}" cy="${C}" r="${R + 12}" style="fill:#1D0C30"/>${bulbs}` +
       `<g id="rl-rot">${fatias}</g>` +
-      `<circle cx="${C}" cy="${C}" r="46" style="fill:#1D0C30;stroke:${natal ? "#D7263D" : "#B08CE8"};stroke-width:4"/>` +
+      `<circle cx="${C}" cy="${C}" r="46" style="fill:#1D0C30;stroke:${natal ? "#D7263D" : anoNovo ? "#E0A21B" : "#B08CE8"};stroke-width:4"/>` +
       `<ellipse cx="${C}" cy="${C - 4}" rx="17" ry="22" style="fill:#F6EFD3"/>` +
       `<text x="${C}" y="${C + 33}" text-anchor="middle" style="fill:#F6F1FC;font:700 10px Unbounded,sans-serif">PATOX</text>${azevinho}` +
       `<path d="M186 0 L214 0 L200 34 Z" style="fill:#E91E56;stroke:#fff;stroke-width:2;stroke-linejoin:round"/>`;
@@ -154,6 +159,10 @@
       const floco = (x, y, k, o) => `<g transform="translate(${x} ${y}) scale(${k})" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="${o}">${[0, 60, 120].map((a) => `<path transform="rotate(${a})" d="M0-10V10M-3-7 0-10 3-7M-3 7 0 10 3 7"/>`).join("")}</g>`;
       [[80, 90, 1.1, .5], [560, 130, .9, .45], [470, 30, .7, .4], [250, 470, .8, .35], [585, 330, .7, .4], [150, 25, .6, .35]].forEach((f) => (fundo += floco(...f)));
     }
+    if (anoNovo) {
+      const fogo = (x, y, k, cor, o) => `<g transform="translate(${x} ${y}) scale(${k})" stroke="${cor}" stroke-width="2" stroke-linecap="round" opacity="${o}">${Array.from({ length: 12 }, (_, i) => `<path transform="rotate(${i * 30})" d="M0-7V-17"/>`).join("")}<circle r="2.4" fill="${cor}" stroke="none"/></g>`;
+      [[85, 85, 1.5, "#FBD46A", .6], [550, 120, 1.2, "#E91E56", .55], [470, 30, .9, "#FFFFFF", .45], [245, 465, 1, "#B08CE8", .45], [580, 330, .9, "#FBD46A", .5], [150, 28, .8, "#E91E56", .4]].forEach((f) => (fundo += fogo(...f)));
+    }
     $("rl-stagebg").innerHTML = fundo;
 
     let raios = ""; for (let i = 0; i < 16; i++) { const a0 = i / 16 * 6.283, a1 = a0 + .17; raios += `<path d="M200 200L${(200 + 1100 * Math.cos(a0)).toFixed(0)} ${(200 + 1100 * Math.sin(a0)).toFixed(0)}L${(200 + 1100 * Math.cos(a1)).toFixed(0)} ${(200 + 1100 * Math.sin(a1)).toFixed(0)}Z" fill="#FBD46A" opacity=".08"/>`; }
@@ -167,6 +176,11 @@
       const caixa = (x, y, w, h, cor, fita) => `<g transform="translate(${x} ${y})"><rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="${cor}" stroke="rgba(0,0,0,.25)" stroke-width="1.2"/><rect x="-3" y="-8" width="${w + 6}" height="10" rx="2.5" fill="${cor}" stroke="rgba(0,0,0,.25)" stroke-width="1.2"/><rect x="${w / 2 - 4}" y="-8" width="8" height="${h + 8}" fill="${fita}"/><path d="M${w / 2} -8C${w / 2 - 16} -24 ${w / 2 - 22} -6 ${w / 2} -8C${w / 2 + 22} -6 ${w / 2 + 16} -24 ${w / 2} -8Z" fill="${fita}" stroke="rgba(0,0,0,.2)"/></g>`;
       presentes = caixa(12, 338, 56, 46, "#D7263D", "#FBD46A") + caixa(334, 350, 46, 38, "#1F8A4C", "#F7F4F9") + caixa(64, 362, 34, 26, "#5E22A6", "#FBD46A");
     }
+    if (anoNovo) {
+      gorro = `<g transform="rotate(14 214 40)"><path d="M178 44L214-20L250 44Z" fill="#5E22A6" stroke="#2B1446" stroke-width="2" stroke-linejoin="round"/><path d="M190 22L238 22L232 11L196 11Z M182 36L246 36L241 27L187 27Z" fill="#FBD46A" opacity=".95"/><circle cx="200" cy="2" r="3" fill="#E91E56"/><circle cx="224" cy="-2" r="2.6" fill="#FFFFFF"/><ellipse cx="214" cy="45" rx="40" ry="7" fill="#E0A21B" stroke="#B07D0C" stroke-width="1.5"/><circle cx="214" cy="-22" r="8" fill="#FBD46A" stroke="#B07D0C" stroke-width="1.5"/></g>`;
+      let sd3 = 5; const rnd3 = () => (sd3 = sd3 * 16807 % 2147483647) / 2147483647; const cc = ["#E91E56", "#FBD46A", "#FFFFFF", "#B08CE8", "#5E22A6"];
+      for (let i = 0; i < 22; i++) { const x = 10 + rnd3() * 380, y = 300 + rnd3() * 110; presentes += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="7" height="3.5" rx="1" fill="${cc[i % cc.length]}" transform="rotate(${(rnd3() * 180).toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})"/>`; }
+    }
     $("rl-rich").innerHTML = `<svg viewBox="0 0 400 420"><defs><radialGradient id="rl-rg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FBD46A" stop-opacity=".7"/><stop offset=".45" stop-color="#E0A21B" stop-opacity=".35"/><stop offset="1" stop-color="#FBD46A" stop-opacity="0"/></radialGradient><linearGradient id="rl-monte" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5C451"/><stop offset="1" stop-color="#B07D0C"/></linearGradient></defs>${raios}<circle cx="200" cy="200" r="250" fill="url(#rl-rg)"/><path d="M0 420Q200 240 400 420Z" fill="url(#rl-monte)"/>${atras}<image href="${PATO}" x="30" y="14" width="340" height="370"/>${gorro}${frente}${presentes}</svg>`;
 
     // monte de moedas do mergulho (prêmio raro)
@@ -174,6 +188,12 @@
     for (let i = 0; i < 30; i++) { const t = .1 + rnd2() * .8, x = 8 + 204 * t, top = 100 - 180 * t * (1 - t), y = top + 6 + rnd2() * Math.max(2, 90 - top); cs += `<ellipse cx="${x.toFixed(1)}" cy="${Math.min(y, 97).toFixed(1)}" rx="9" ry="4" fill="#FBD46A" stroke="#B07D0C" stroke-width="1.2"/>`; }
     $("rl-dive").innerHTML = `<svg class="rl-dpile" viewBox="0 0 220 110" aria-hidden="true"><ellipse cx="110" cy="101" rx="106" ry="9" fill="#8A5F06"/><path d="M6 100Q110 8 214 100Z" fill="#E0A21B"/>${cs}</svg><div class="rl-diver"><img src="${PATO}" width="520" height="565" alt=""></div>`;
 
+    // faixa abaixo do topo: brilhos dourados no Ano Novo
+    if (anoNovo) {
+      const brilho = (x, cor) => `<path transform="translate(${x} 13)" d="M0-8L2-2L8 0L2 2L0 8L-2 2L-8 0L-2-2Z" fill="${cor}"/>`;
+      const pat = (id, x, cor) => `<pattern id="${id}" width="72" height="26" patternUnits="userSpaceOnUse">${brilho(x, cor)}</pattern>`;
+      $("rl-rail").innerHTML = `<svg aria-hidden="true"><defs>${pat("rl-la", 12, "#FBD46A")}${pat("rl-lb", 36, "#FFFFFF")}${pat("rl-lc", 60, "#E91E56")}</defs><rect class="rl-tw" width="100%" height="100%" fill="url(#rl-la)"/><rect class="rl-tw b" width="100%" height="100%" fill="url(#rl-lb)"/><rect class="rl-tw c" width="100%" height="100%" fill="url(#rl-lc)"/></svg>`;
+    }
     // faixa abaixo do topo: luzinhas no Natal
     if (natal) {
       const lamp = (x, cor) => `<g transform="translate(${x} 0)"><rect x="-2.5" y="9" width="5" height="4" rx="1" fill="#3B4A3B"/><path d="M0 12.5C-4.5 15-5 21 0 24C5 21 4.5 15 0 12.5Z" fill="${cor}"/></g>`;
@@ -183,7 +203,7 @@
   }
 
   function neve() {
-    if (!natal || reduce) return;
+    if (!festa || reduce) return;
     const cv = $("rl-snow"), st = $("rl-stage"), ctx = cv.getContext("2d");
     let W = 0, H = 0, raf = 0, visivel = true;
     const flocos = [];
@@ -192,13 +212,16 @@
       W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     medir();
-    for (let i = 0; i < 55; i++) flocos.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.4, vy: .25 + Math.random() * .7, f: Math.random() * 6.28 });
+    const CC = ["#FBD46A", "#FFFFFF", "#E91E56", "#B08CE8"];
+    for (let i = 0; i < 55; i++) flocos.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.4, vy: .25 + Math.random() * .7, f: Math.random() * 6.28, c: CC[i % CC.length] });
     const passo = (t) => {
       ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#fff";
       for (const p of flocos) {
         p.y += p.vy; p.x += Math.sin(t / 1100 + p.f) * .35;
         if (p.y > H + 4) { p.y = -4; p.x = Math.random() * W; }
-        ctx.globalAlpha = .35 + p.r / 5; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+        if (anoNovo) { // confete caindo
+          ctx.globalAlpha = .55 + p.r / 8; ctx.fillStyle = p.c; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(t / 500 + p.f); ctx.fillRect(-p.r * 1.4, -p.r * .6, p.r * 2.8, p.r * 1.2); ctx.restore();
+        } else { ctx.globalAlpha = .35 + p.r / 5; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
       }
       raf = requestAnimationFrame(passo);
     };
@@ -246,14 +269,14 @@
     const icone = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#1D0C30"/><path d="M20 6l3.6 7.6 8.3 1-6.1 5.7 1.6 8.2L20 24.4l-7.4 4.1 1.6-8.2-6.1-5.7 8.3-1z" fill="#FBD46A"/></svg>`;
     el.className = "rl-bonus" + (hoje ? " hoje" : "");
     el.innerHTML = `${icone}<div><b>${hoje ? `Hoje é dia de ${esc(bn.nome)}!` : `Dia ${dataBR(bn.dia)} tem ${esc(bn.nome)}${faltam === 1 ? " (é amanhã!)" : faltam > 1 ? ` (faltam ${faltam} dias)` : ""}`}</b>` +
-      `<span>${esc(bn.descricao || "Chances maiores na roleta.")}${raroSaiu ? ` O prêmio raro ${natal ? "de Natal" : "do mês"} já saiu, então quem cair nele ganha ${E.moedas_raro_repetido} moedas.` : ""} ${hoje ? "Vale até 23h59 de hoje." : "Guarde seus tickets para girar nesse dia!"}</span></div>`;
+      `<span>${esc(bn.descricao || "Chances maiores na roleta.")}${raroSaiu ? ` O prêmio raro ${natal ? "de Natal" : anoNovo ? "de fim de ano" : "do mês"} já saiu, então quem cair nele ganha ${E.moedas_raro_repetido} moedas.` : ""} ${hoje ? "Vale até 23h59 de hoje." : "Guarde seus tickets para girar nesse dia!"}</span></div>`;
     el.hidden = false;
   }
 
   function renderTopo() {
-    $("rl-kicker").textContent = natal ? `Especial de Natal · até 31/12` : `Roleta de ${E.mes ? new Date(E.mes + "T12:00:00").toLocaleDateString("pt-BR", { month: "long" }) : ""}`;
-    $("rl-titulo").textContent = natal ? "Roleta de Natal PATOX" : "Roleta PATOX";
-    $("rl-sub").textContent = natal
+    $("rl-kicker").textContent = natal ? `Especial de Natal · até 31/12` : anoNovo ? `Especial de Ano Novo · até 31/12` : `Roleta de ${E.mes ? new Date(E.mes + "T12:00:00").toLocaleDateString("pt-BR", { month: "long" }) : ""}`;
+    $("rl-titulo").textContent = natal ? "Roleta de Natal PATOX" : anoNovo ? `Roleta de Ano Novo ${new Date(E.mes + "T12:00:00").getFullYear() + 1}` : "Roleta PATOX";
+    $("rl-sub").textContent = festa
       ? `Ganhe ${porHora()}, contando desde ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}. As missões dão mais. Tudo zera no dia 1º de ${proxMes()}.`
       : `Ganhe ${porHora()}, mais os das missões. Tudo zera no dia 1º de ${proxMes()}.`;
     renderBonus();
@@ -270,8 +293,8 @@
       const bn = bonusInfo(), soNoDia = !!bn && FATIAS.filter((s) => s.raro).every((s) => chanceNormal(s) === 0);
       const meta = E.raro_so_com_meta ? " Só para quem bateu a meta do Backstage." : "";
       chip.innerHTML = rr > 0
-        ? `${natal ? presente : estrela}${rr === 1 ? "1 prêmio raro" : rr + " prêmios raros"} em jogo ${soNoDia ? (E.bonus_hoje ? "hoje, só hoje!" : `só no dia ${dataBR(bn.dia)}, no ${esc(bn.nome)}.`) : natal ? "neste Natal." : "neste mês."}${meta}`
-        : `${natal ? presente : estrela}O prêmio raro ${natal ? "de Natal" : "do mês"} já saiu. Agora os prêmios raros valem ${E.moedas_raro_repetido} moedas.`;
+        ? `${natal ? presente : estrela}${rr === 1 ? "1 prêmio raro" : rr + " prêmios raros"} em jogo ${soNoDia ? (E.bonus_hoje ? "hoje, só hoje!" : `só no dia ${dataBR(bn.dia)}, no ${esc(bn.nome)}.`) : natal ? "neste Natal." : anoNovo ? "neste fim de ano." : "neste mês."}${meta}`
+        : `${natal ? presente : estrela}O prêmio raro ${natal ? "de Natal" : anoNovo ? "de fim de ano" : "do mês"} já saiu. Agora os prêmios raros valem ${E.moedas_raro_repetido} moedas.`;
       chip.classList.toggle("saiu", rr === 0);
     }
     chip.hidden = false;
@@ -320,7 +343,7 @@
 
   const TAGS = { gratis: "Grátis", pix: "Pix", equipamento: "Equipamento" };
   function renderLoja() {
-    $("rl-loja-t").textContent = natal ? "Loja de Natal" : "Loja do mês";
+    $("rl-loja-t").textContent = natal ? "Loja de Natal" : anoNovo ? "Loja de Ano Novo" : "Loja do mês";
     $("rl-loja-sub").textContent = "Troque suas moedas pelos prêmios abaixo. As moedas não são dinheiro e não são pagas no dia 10: elas só servem para trocar aqui na loja.";
     const mb = metaBase();
     const pagos = ITENS.filter((it) => it.tipo !== "gratis" && it.estoque_mes != null);
@@ -367,7 +390,7 @@
     const raros = FATIAS.filter((s) => s.raro).map((s) => rotulo(s).toLowerCase());
     const listaRaros = raros.length > 1 ? raros.slice(0, -1).join(", ") + " ou " + raros[raros.length - 1] : raros.join("");
     const r = [];
-    r.push(natal
+    r.push(festa
       ? `As horas de live a partir de ${diaSemana(E.inicio)}, ${dataBR(E.inicio)}, viram tickets: ${porHora()}. As horas de antes não contam.`
       : `As horas de live do mês viram tickets: ${porHora()}.`);
     const bn = bonusInfo();
@@ -510,7 +533,7 @@
     let nivel, pop;
     if (g.raro && !g.convertido) {
       nivel = "ouro";
-      pop = [s.id, 0, natal ? "Prêmio raro de Natal!" : "Prêmio raro!", `Você ganhou um ${s.nome}`, `A entrega é até o dia 10 de ${proxMes()}. A equipe da PATOX fala com você para combinar.` + teste];
+      pop = [s.id, 0, natal ? "Prêmio raro de Natal!" : anoNovo ? "Prêmio raro de Ano Novo!" : "Prêmio raro!", `Você ganhou um ${s.nome}`, `A entrega é até o dia 10 de ${proxMes()}. A equipe da PATOX fala com você para combinar.` + teste];
       setResult(`Prêmio raro! Você ganhou: ${s.nome}`, "win");
     } else {
       E.moedas = Number(E.moedas) + Number(g.moedas);
@@ -518,12 +541,12 @@
         nivel = "grande";
         const semMeta = g.motivo === "sem_meta";
         const porque = semMeta ? "o prêmio raro é só para quem bateu a meta do Backstage no mês"
-          : E.limite_raros_total != null ? `o prêmio raro ${natal ? "de Natal" : "do mês"} já saiu` : `o ${s.nome} deste mês já foi sorteado`;
+          : E.limite_raros_total != null ? `o prêmio raro ${natal ? "de Natal" : anoNovo ? "de fim de ano" : "do mês"} já saiu` : `o ${s.nome} deste mês já foi sorteado`;
         pop = ["moeda", g.moedas, "Parabéns!", `Você ganhou ${numero(g.moedas)} moedas`, `Caiu no ${s.nome}, mas ${porque}. Então este giro virou ${numero(g.moedas)} moedas.${semMeta ? " Bata a meta para concorrer!" : ""}` + teste];
         setResult(`Caiu no ${s.nome}, mas ${porque}: virou +${numero(g.moedas)} moedas.`);
       } else {
         nivel = g.moedas >= 100 ? "grande" : g.moedas >= 20 ? "medio" : "pequeno";
-        pop = ["moeda", g.moedas, natal ? "Feliz Natal!" : "Parabéns!", `Você ganhou ${numero(g.moedas)} moedas`, `Agora você tem ${numero(E.moedas)} moedas para trocar na loja.` + teste];
+        pop = ["moeda", g.moedas, natal ? "Feliz Natal!" : anoNovo ? `Feliz ${new Date(E.mes + "T12:00:00").getFullYear() + 1}!` : "Parabéns!", `Você ganhou ${numero(g.moedas)} moedas`, `Agora você tem ${numero(E.moedas)} moedas para trocar na loja.` + teste];
         setResult(`+${numero(g.moedas)} moedas`);
       }
     }
@@ -562,7 +585,7 @@
     const fx = $("rl-fx"), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
     fx.width = W * dpr; fx.height = H * dpr; fx.hidden = false;
     const ctx = fx.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cores = tipo === "ouro" ? ["#E0A21B", "#FBD46A", "#FFF3C4", "#B07D0C", "#F5C451"] : natal ? ["#D7263D", "#2BB061", "#FBD46A", "#FFFFFF", "#E91E56", "#B08CE8"] : ["#E91E56", "#5E22A6", "#B08CE8", "#E0A21B", "#3FA7D6", "#7ED6A0"];
+    const cores = tipo === "ouro" ? ["#E0A21B", "#FBD46A", "#FFF3C4", "#B07D0C", "#F5C451"] : natal ? ["#D7263D", "#2BB061", "#FBD46A", "#FFFFFF", "#E91E56", "#B08CE8"] : anoNovo ? ["#FBD46A", "#E0A21B", "#FFFFFF", "#E91E56", "#B08CE8", "#5E22A6"] : ["#E91E56", "#5E22A6", "#B08CE8", "#E0A21B", "#3FA7D6", "#7ED6A0"];
     const ps = Array.from({ length: qtd }, (_, i) => { const b = i % 2 === 0; return { x: b ? W / 2 + (Math.random() - .5) * 90 : Math.random() * W, y: b ? (oy ?? H * .45) : -20 - Math.random() * H * .3, vx: b ? (Math.random() - .5) * 13 : (Math.random() - .5) * 2, vy: b ? -7 - Math.random() * 8 : 2 + Math.random() * 3, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3, s: 6 + Math.random() * 6, c: cores[i % cores.length], red: tipo === "ouro" && i % 3 === 0 }; });
     const t0 = performance.now();
     cancelAnimationFrame(fxRaf);
@@ -728,7 +751,7 @@
       $("rl-stage").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
       setTimeout(() => {
         rot = rot + 360 * (reduce ? 1 : 5) + delta; $("rl-rot").style.transform = `rotate(${rot}deg)`; renderTopo();
-        setTimeout(() => { busy = false; renderTopo(); comemorar("ouro", [s.id, 0, natal ? "Prêmio raro de Natal!" : "Prêmio raro!", `Você ganhou um ${s.nome}`, "Demonstração: nada foi sorteado nem registrado."]); }, DUR + 60);
+        setTimeout(() => { busy = false; renderTopo(); comemorar("ouro", [s.id, 0, natal ? "Prêmio raro de Natal!" : anoNovo ? "Prêmio raro de Ano Novo!" : "Prêmio raro!", `Você ganhou um ${s.nome}`, "Demonstração: nada foi sorteado nem registrado."]); }, DUR + 60);
       }, reduce ? 0 : 600);
     });
     document.querySelector(".rl-acts").appendChild(b);

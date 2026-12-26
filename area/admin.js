@@ -1045,7 +1045,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
       <div class="card">
         <div class="card__head">
           <div>
-            <h2>${cfg.tema === "natal" ? "Roleta de Natal" : "Roleta de " + nomeMes(mes)} <span class="chip ${cfg.bloqueada ? "chip--live" : aberta ? "chip--ok" : ""}">${cfg.bloqueada ? "Bloqueada para os streamers" : aberta ? "Aberta" : "Abre em " + dm(cfg.inicio)}</span></h2>
+            <h2>${cfg.tema === "natal" ? "Roleta de Natal" : cfg.tema === "ano_novo" ? "Roleta de Ano Novo " + (Number(mes.slice(0, 4)) + 1) : "Roleta de " + nomeMes(mes)} <span class="chip ${cfg.bloqueada ? "chip--live" : aberta ? "chip--ok" : ""}">${cfg.bloqueada ? "Bloqueada para os streamers" : aberta ? "Aberta" : "Abre em " + dm(cfg.inicio)}</span></h2>
             <span class="muted">Horas contam a partir de ${dm(cfg.inicio)} · 1 ticket a cada ${Number(cfg.horas_por_ticket) === 1 ? "hora" : cfg.horas_por_ticket + " h"} de live${cfg.max_tickets_dia ? " (até " + cfg.max_tickets_dia + " por dia)" : ""} · até ${moeda(cfg.limite_pagos_streamer)} em itens pagos por streamer${bonus.length ? " · " + bonus.map((b) => "dia " + dm(b.dia) + ": " + esc(b.nome)).join(", ") : ""}</span>
           </div>
           <div class="tabela__acoes">
