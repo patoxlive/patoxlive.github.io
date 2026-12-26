@@ -990,10 +990,19 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
 
   // ---------- Roleta ----------
   const dataHora = (ts) => new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Bahia" }).replace(",", " às");
+  // nunca deixa a aba presa em "Carregando…": se algo der errado, mostra o aviso
   async function carregarRoleta() {
+    try { await _carregarRoleta(); }
+    catch (e) {
+      console.error(e);
+      $("r-painel").innerHTML = `<div class="alert alert--erro">Não consegui montar a Roleta agora. Toque em <strong>Recarregar</strong> ou abra o Painel de novo. (${esc(e && e.message ? e.message : String(e))})</div><button class="btn btn--ghost" type="button" onclick="location.reload()">Recarregar</button>`;
+    }
+  }
+  async function _carregarRoleta() {
     const alvo = $("r-painel");
     const mes = mesISO();
-    const [rp, rq, rb] = await Promise.all([
+    // ordem igual à da lista abaixo: painel, dias especiais (rb) e pedidos da loja (rq)
+    const [rp, rb, rq] = await Promise.all([
       sb.rpc("roleta_painel", { p_mes: mes }),
       sb.from("roleta_bonus").select("dia, nome").gte("dia", mes).lt("dia", mesISO(1)).order("dia"),
       sb.from("loja_pedidos").select("id, criador_id, origem, descricao, moedas, custo, entregue, entregue_em, criado_em").eq("mes", mes).eq("teste", false).order("criado_em", { ascending: false }),
@@ -1006,7 +1015,7 @@ As aulas vão liberando uma por uma: é só assistir até o final para destravar
     const peds = rq.data || [];
     const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
     const aberta = cfg.inicio <= hoje;
-    const dm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+    const dm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : "—");
     const limite = cfg.limite_raros_total != null ? ` de ${cfg.limite_raros_total}` : "";
     const pend = peds.filter((x) => !x.entregue), feitos = peds.filter((x) => x.entregue);
     const item = (x) => `
