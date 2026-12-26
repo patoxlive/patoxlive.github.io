@@ -287,8 +287,7 @@
       info.innerHTML = `<b>${numero(E.tickets_horas)}</b> de horas + <b>${numero(E.tickets_missoes)}</b> de missões − <b>${numero(E.giros)}</b> usados. Faltam <b>${horas(E.horas_proximo)}</b> de live para o próximo. ${dados}${teto}`;
     }
 
-    const valor = Number(E.valor_moeda || 0.1);
-    $("rl-goalv").textContent = `Cofre: ${moeda(E.moedas * valor)}`;
+    $("rl-goalv").textContent = `Cofre: ${numero(E.moedas)} ${E.moedas === 1 ? "moeda" : "moedas"}`;
     const disp = ITENS.filter((it) => it.estoque_mes == null || modoTeste() || (E.estoque || {})[it.id] > 0).sort((a, b) => a.moedas - b.moedas);
     const prox = disp.find((it) => it.moedas > E.moedas);
     if (prox) { $("rl-goalt").textContent = `faltam ${numero(prox.moedas - E.moedas)} moedas para: ${prox.nome}`; $("rl-goalb").style.width = Math.max(3, Math.min(100, E.moedas / prox.moedas * 100)) + "%"; }
@@ -322,7 +321,7 @@
   const TAGS = { gratis: "Grátis", pix: "Pix", equipamento: "Equipamento" };
   function renderLoja() {
     $("rl-loja-t").textContent = natal ? "Loja de Natal" : "Loja do mês";
-    $("rl-loja-sub").textContent = `1 moeda vale ${moeda(E.valor_moeda || 0.1)}. Troque suas moedas pelos prêmios abaixo.`;
+    $("rl-loja-sub").textContent = "Troque suas moedas pelos prêmios abaixo. As moedas não são dinheiro e não são pagas no dia 10: elas só servem para trocar aqui na loja.";
     const mb = metaBase();
     const pagos = ITENS.filter((it) => it.tipo !== "gratis" && it.estoque_mes != null);
     const qtds = [...new Set(pagos.map((it) => Number(it.estoque_mes)))];
@@ -714,6 +713,9 @@
   $("rl-dback").addEventListener("click", fecharGaveta);
   $("rl-duck").addEventListener("animationend", (e) => { if (e.animationName === "rl-run") { const d = $("rl-duck"); d.hidden = true; d.classList.remove("go"); } });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !busy) atualizar(); });
+  // virou o dia (horário da Bahia) com a página aberta: recarrega a página para montar a roleta, as chances e os tickets do dia novo
+  const hojeBahia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  setInterval(() => { if (E && E.hoje && !busy && !document.hidden && hojeBahia() !== E.hoje) location.reload(); }, 30000);
 
   // ver a animação do prêmio raro sem girar (só a equipe, no modo teste)
   if (modoTeste() && !verComo) {

@@ -77,6 +77,8 @@
 .rl-goal { margin-bottom: 16px; }
 .rl-goal-t { display: flex; justify-content: space-between; gap: 4px 10px; font-size: 0.88rem; color: var(--ink-2); flex-wrap: wrap; }
 .rl-goal-t span:first-child { font-weight: 700; color: var(--ink); }
+.rl-goal-n { margin: 8px 0 0; font-size: 0.84rem; line-height: 1.4; color: var(--ink-2); }
+.rl-goal-n a { color: inherit; font-weight: 700; text-decoration: underline; }
 .rl-bar { height: 10px; border-radius: 999px; background: var(--rl-chip); overflow: hidden; margin-top: 6px; }
 .rl-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #E0A21B, #FBD46A); transition: width .5s; }
 
